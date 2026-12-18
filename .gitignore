@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.amplify/
+
+# local Amplify Gen 3 state & secrets — never commit
+.secrets/
+amplify.local.json
+.env
+.env.local
+.env.*.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log

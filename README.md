@@ -1,0 +1,409 @@
+# AllergyLens — Scan the menu, ask the right question
+
+**AWS Amplify Your Ideas Hackathon 2027** · Category: **Daily life enhancement** (default; `Commercial potential` is the alternate — see [Choosing a category](#choosing-a-category))
+**License:** [MIT](./LICENSE) (OSI-approved — shown at the top of this repository, as the rules require)
+**Live URL:** _to be added after the first `aws amplifygen3 deploy`_ · **Demo video:** _to be added_ · **Article:** [`article-draft-en.md`](./article-draft-en.md)
+
+> **What AllergyLens is not.** It does not decide whether a food is safe. A photo can never prove what is in a
+> restaurant kitchen. AllergyLens narrows the problem to a short list of *risk candidates with reasons*, then hands the
+> guest **the exact question to ask staff** — and two alternatives to order instead. Every screen says so in one line.
+
+---
+
+## 1. The product in 60 seconds
+
+A person with a food allergy sits down at a Korean restaurant. The menu is a wall of stews, pastes and fried things,
+and the server is already on the way.
+
+1. **Profile.** Once: pick your allergens (soy, wheat, shrimp, egg, milk, peanut, walnut, shellfish…) and how severe
+   they are. Stored in your account, private to you by row-level security.
+2. **Scan.** Take a photo of the menu board or a dish. AllergyLens returns **risk candidates** — never one "safe/unsafe"
+   verdict — each with the chain that explains *why*: `된장찌개 → doenjang (soy) + gochujang (wheat)`.
+3. **Ask.** Tap a candidate and the screen becomes a **Staff Question Card**: one large question to hold up to the
+   server ("Does this sauce contain sesame oil or soy sauce?"), the allergens to confirm as chips, and three big
+   buttons the staff can point at — **Contains it / Does not / Not sure**. "Not sure" is a normal answer, not an error:
+   the card answers it with a second, more concrete question.
+4. **Choose.** Two **safer alternatives from the same menu**, with the reason each is safer.
+5. **Remember.** Mark a meal as "ate safely here" → it lands in the **safe-places journal**, so next time you already
+   know where to go.
+6. **Cost, honestly.** A one-line footnote shows what this scan cost to run (tokens + USD + KRW). It is the same number
+   the article reports.
+
+Designed mobile-first (390 px), with a Korean / English toggle. Every string exists in both languages because the
+question card has to be readable by the person behind the counter.
+
+---
+
+## 2. Repository layout
+
+```
+aws-allergylens/
+├── README.md                  ← you are here (architecture, setup, rubric strategy)
+├── LICENSE                    ← MIT (OSI-approved)
+├── article-draft-en.md        ← 500+ word Builder Center article draft (includes running costs)
+├── amplify.jsonc              ← AWS Amplify Gen 3 app config (build, envs, auth)
+├── package.json / vite.config.js / index.html
+├── migrations/
+│   └── 0001_init.sql          ← Postgres tables + row-level security + grants
+├── server/
+│   ├── index.mjs              ← Hono app: /api/health, /api/scan (Bedrock Converse)
+│   └── prompt.mjs             ← system prompt, output schema, cost estimator
+├── src/
+│   ├── App.jsx                ← screens & state machine
+│   ├── styles.css             ← design system (also used by prototype/index.html)
+│   ├── lib/
+│   │   ├── backend.js         ← @aws-amplifygen3/backend-client-js wrapper
+│   │   ├── i18n.js            ← ko / en strings
+│   │   └── mock.js            ← sample scan result (demo mode)
+│   └── components/
+│       ├── TopBar.jsx           ├── ProfileCard.jsx      ├── ScanPanel.jsx
+│       ├── ResultView.jsx       ├── StaffQuestionCard.jsx ├── SafeJournal.jsx
+│       └── CostFootnote.jsx
+└── prototype/
+    └── index.html             ← zero-dependency clickable prototype (open in any browser)
+```
+
+The **`prototype/index.html`** file is the design reference: it needs no build step, runs the full flow on sample
+data (profile → scan → candidates → staff card → alternatives → journal → cost footnote), and is what to show in
+the first 30 seconds of a design walkthrough or record before the backend exists.
+
+---
+
+## 3. Architecture (AWS Amplify Gen 3)
+
+The hackathon requires **AWS Amplify Gen 3** (`aws amplifygen3`, AWS CLI v2.43.0+). Gen 3 is the 2026-11-30 redesign
+of Amplify: managed hosting + **PostgreSQL 17** + **Better Auth** sign-in + a PostgREST-compatible **Data API** +
+service **integrations** (S3, Bedrock) — configured with one `amplify.jsonc`, SQL migrations and a `server/` folder,
+with no CloudFormation/CDK to own.
+
+> **Note on "Amplify AI Kit".** The Gen 2 AI Kit (`a.generation()` / `a.conversation()` in
+> `amplify/data/resource.ts`) is a Gen 2 (AppSync + DynamoDB) feature and does not exist in Gen 3. On Gen 3 the
+> equivalent, and what this project uses, is the **Amazon Bedrock integration
+> (`aws amplifygen3 integration connect bedrock`)** pinned to one model, called from a Node server route with the
+> Bedrock **Converse API**. Same capabilities — model output is structured against a JSON schema, no API keys in code —
+> on the Gen 3 stack the rules ask for.
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (React + Vite, mobile-first)"]
+    UI["Screens: Profile · Scan · Result · Staff Question Card · Journal"]
+    SDK["@aws-amplifygen3/backend-client-js<br/>auth · Data API (user JWT) · /api fetch"]
+  end
+
+  subgraph Amplify["AWS Amplify Gen 3 app (preview / production)"]
+    CDN["Global CDN hosting (static dist/)"]
+    API["Node.js server route /api/*<br/>Hono app: /api/health · /api/scan"]
+    AUTH["Managed auth (Better Auth)<br/>email + password"]
+    DB[("PostgreSQL 17<br/>allergy_profiles · safe_places · scan_events<br/>+ row-level security")]
+    DATA["Data API (PostgREST-compatible)"]
+  end
+
+  subgraph AWS["AWS integrations (scoped, no keys in app code)"]
+    BR["Amazon Bedrock<br/>Nova 2 Lite (image + text)"]
+  end
+
+  UI --> SDK
+  SDK -- "HTTPS: sign-up / sign-in / session" --> AUTH
+  SDK -- "HTTPS: select / insert (RLS applies)" --> DATA --> DB
+  SDK -- "POST /api/scan {image, profile, lang}" --> API
+  API -- "ConverseCommand (image + prompt → JSON)" --> BR
+  API -- "records scan_events via user JWT or service client" --> DB
+  CDN --- UI
+```
+
+**Why this shape**
+
+| Need | Amplify Gen 3 piece | Why it is the right fit |
+|---|---|---|
+| Who is this? My allergens are private | **Auth** (managed Better Auth, email + password) | Each row has `owner_id text not null default auth.uid()` — RLS means a user can only ever read their own profile, journal and scan log. No custom authorization code. |
+| Profile, journal, cost log | **Data** — Postgres + SQL migrations + Data API | `text[]` for allergens, a `numeric` for cost per scan, plain SQL to query "where did I eat safely". Deploys by applying `migrations/` in order. |
+| Seeing the menu photo | **Server route** (`server/index.mjs` behind `@aws-amplifygen3/adapter-nodejs`) | Holds the Bedrock call, the prompt and the JSON validation. The browser never talks to Bedrock. |
+| Vision model, no API keys | **Amazon Bedrock integration** | `aws amplifygen3 integration connect bedrock … --arn …/us.amazon.nova-2-lite-v1:0` injects `BEDROCK_MODEL_ID` + `BEDROCK_REGION` and adds a least-privilege statement for that one model. |
+| Cheap, accurate per-scan cost | `response.usage` from Converse | Input/output token counts are real numbers, stored in `scan_events` and shown in the UI. |
+
+**Request flow of one scan**
+
+1. Client compresses the photo to a JPEG ≤ ~1.5 MB (canvas, 1600 px long edge) and sends
+   `POST /api/scan` with `{ imageBase64, imageMime, lang, profile: { allergens, severity } }`.
+2. `server/index.mjs` validates the body, builds the prompt with the user's allergen list, and calls Bedrock
+   (`ConverseCommand`, image block + text block, `temperature: 0.2`, `maxTokens: 1200`).
+3. The model must answer in JSON matching the schema in `server/prompt.mjs` (candidates with reasons, evidence,
+   a Korean + English question, a follow-up question for "not sure", two safer alternatives, a one-line note).
+4. Server parses/validates the JSON, computes `costUsd` from `usage.inputTokens` / `usage.outputTokens`, returns
+   `{ result, usage, costUsd }`.
+5. The signed-in client inserts a `scan_events` row (tokens, cost, model) through the Data API — RLS scopes it to the
+   user.
+6. The UI renders candidates → staff card → alternatives; "ate safely here" inserts a `safe_places` row.
+
+**Failure handling built in** (Craft & execution is 25 % of the score): image too large → 413 with a plain message;
+model returns non-JSON → one repair retry (re-ask with "return only JSON") then a friendly "could not read this menu"
+state with a retry button; Bedrock throttling/403 → logged with the provider's error body and a clear UI message
+("The model did not answer — your photo was not stored"); offline → the last result stays on screen and the journal
+still saves later. No photo is stored on the server after the request finishes.
+
+---
+
+## 4. Setting up the Amplify Gen 3 backend
+
+### 4.1 Prerequisites (also submission item ①)
+
+```bash
+# AWS CLI v2.43.0+ (includes the `aws amplifygen3` command)
+aws amplifygen3 help
+aws sts get-caller-identity            # or: aws login
+
+# Node.js 24+
+node --version
+
+# Submission requirement ①: install the Amplify skill for AWS Agent Toolkit
+aws agent-toolkit add-skill --skill-name aws-amplify
+# → take a screenshot of the install/usage output and keep it for the submission
+```
+
+Docker (or Finch) is needed only for `aws amplifygen3 local run`.
+
+### 4.2 What is in `amplify.jsonc`
+
+```jsonc
+{
+  "name": "allergylens",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint server/index.mjs --route /api --static-dir dist",
+    "output_directory": ".amplify"
+  },
+  "env": { "preview": {}, "production": {} },
+  "backend": {
+    "auth": { "appName": "AllergyLens", "emailAndPassword": { "enabled": true } }
+  }
+}
+```
+
+`amplify.jsonc` is committed. `.amplify/`, `.secrets/`, `amplify.local.json` and `.env*.local` are not.
+
+### 4.3 Database — `migrations/0001_init.sql`
+
+Three tables, all private to their owner through RLS:
+
+| Table | Purpose | Columns that matter |
+|---|---|---|
+| `allergy_profiles` | the visitor's allergen profile (one active row per user) | `allergens text[]`, `severity`, `is_active` |
+| `safe_places` | the "ate safely here" journal | `restaurant_name`, `dish_name`, `verdict`, `eaten_on` |
+| `scan_events` | per-scan usage and cost (drives the cost footnote) | `model`, `input_tokens`, `output_tokens`, `cost_usd` |
+
+Every policy is `((select auth.uid()) = owner_id)` with `grant select, insert, update, delete … to authenticated`.
+Apply locally with `aws amplifygen3 local migration apply`; a deploy applies pending migrations to the target
+environment's backend branch.
+
+### 4.4 Integrations — Bedrock (and optionally S3)
+
+```bash
+# Amazon Bedrock — one model, image-capable. ARN is an inference profile (geo/global).
+aws amplifygen3 integration connect bedrock \
+  --name allergy-vision \
+  --arn arn:aws:bedrock:us-east-1:<ACCOUNT_ID>:inference-profile/us.amazon.nova-2-lite-v1:0 \
+  --env preview
+aws amplifygen3 integration connect bedrock \
+  --name allergy-vision \
+  --arn arn:aws:bedrock:us-east-1:<ACCOUNT_ID>:inference-profile/us.amazon.nova-2-lite-v1:0 \
+  --env production
+
+# Optional: S3 bucket for photo history (not required for the MVP — photos are processed, not stored)
+aws amplifygen3 integration connect s3 --name allergen-photos --id <bucket-name> --env preview
+
+# Pull the environment's variables for local development
+aws amplifygen3 var download .env.local --env preview
+```
+
+The Bedrock integration injects `BEDROCK_MODEL_ID` and `BEDROCK_REGION` into the deployment's server runtime and
+grants only the actions that model needs. The model is fixed when the integration is created — pick an
+**image-capable** model (Nova 2 Lite does text + image). Anthropic models on Bedrock need an AWS Marketplace
+subscription on first use; Nova models do not.
+
+### 4.5 Run locally → preview → production
+
+```bash
+# Local: real Postgres + auth + Data API in Docker, plus the Vite dev server
+aws amplifygen3 local run
+
+# If this folder has never been initialised:
+#   aws amplifygen3 local init --type fullstack
+#   aws amplifygen3 local migration create --description "create allergy profile, safe places, scan events"
+
+# Deploy to preview (default environment)
+aws amplifygen3 deploy
+
+# Deploy to production (the URL that goes on the submission form)
+aws amplifygen3 deploy --env production
+
+# Runtime logs, when the model says no
+aws amplifygen3 logs get --env preview --deployment-id <id>
+```
+
+**The live URL must answer 200 for the whole judging period** (the Ship Gate fails a dead URL). On the free **Basic**
+plan a backend **pauses after 7 days without activity** — check the environment before the submission deadline and
+again before the judging window ends. The Basic plan allows 2 environments per app (preview + production) — that is
+exactly what this project has.
+
+**Demo mode (no backend).** With no `AMPLIFY_BACKEND_URL` in the page (plain `npm run dev`), the UI falls back to
+`src/lib/mock.js` and `prototype/index.html` is the same flow in one static file. This is how the video can be shot
+before the cloud pieces are ready.
+
+---
+
+## 5. Estimated running cost (real numbers)
+
+Rates checked 2026-12-18 (USD, us-east-1 list):
+
+| Item | Rate | Notes |
+|---|---|---|
+| Amazon Bedrock · **Nova 2 Lite** input | **$0.33 / 1M tokens** | text + image; an image is billed as **230 tokens** |
+| Amazon Bedrock · Nova 2 Lite output | **$2.75 / 1M tokens** | structured JSON, ~450–650 tokens per scan |
+| (cheaper option) Nova Lite | $0.06 in / $0.24 out per 1M | valid image model; fewer reasoning errors tolerated — test both |
+| AWS Amplify Gen 3 · **Basic plan** | **$0 / month** | 5 vCPU-hours compute incl. builds, 400 GB-hours memory, 1M CDN requests, 100 GB transfer, 100 BCU-hours backend compute per backend, 2 GB-months DB storage, up to 2 environments & 2 backends |
+| S3 (optional photo history) | ~$0.023 / GB-month + requests | a 300 KB JPEG × 1,000 scans ≈ 0.3 GB ≈ $0.01/month |
+
+**One scan** (1 menu photo + compact prompt ≈ 1,150 input tokens incl. the 230-token image; ≈ 500 output tokens):
+
+- Nova 2 Lite: `1150 × 0.33/1e6 + 500 × 2.75/1e6 = $0.00038 + $0.00138 = $0.0018` → **≈ $0.0018 (₩2.5)** per scan.
+- Nova Lite: `≈ $0.00019` per scan.
+
+**A month**
+
+| Scenario | Bedrock | Amplify | Total |
+|---|---|---|---|
+| Home use, 30 scans | $0.05 | $0 | **≈ $0.05** |
+| Small trial, 300 scans | $0.53 | $0 | **≈ $0.53** |
+| 3,000 scans (a busy prototype) | $5.30 | $0 (within Basic allowances) | **≈ $5.30** |
+
+The app shows this per scan from `response.usage` — the footnote ("this scan: ₩2.5 · Nova 2 Lite · 1,150 in / 500 out")
+is computed on the server, not typed by hand.
+
+---
+
+## 6. Judging strategy — the four criteria, 25 % each, 100 points
+
+The rules score four criteria equally, plus a **Ship Gate** (pass/fail: live URL + all required materials present —
+failing it means no judging at all). Write each deliverable for one criterion and check it against that criterion's
+sentence in the rules.
+
+### 6.1 Technical innovation and originality — 25
+
+- **Original angle:** not "AI says it's safe" (unprovable, and the honest product cannot be that) but **"the question
+  is the product"** — a menu-photo → risk-candidate → *staff question card* → alternatives pipeline. The question
+  card has a state machine (Contains / Does not / Not sure → follow-up), which is where the novelty lives.
+- **Genuine Amplify Gen 3 usage:** Better Auth + Postgres RLS + Data API + a Node server route + Bedrock integration
+  pinned to one model. Each piece is load-bearing, not decorative.
+- **Evidence in the repo:** `migrations/0001_init.sql` (RLS), `server/prompt.mjs` (schema-constrained prompt),
+  `server/index.mjs` (Converse + token accounting), `amplify.jsonc`.
+- **To sharpen before submission:** keep the "What I tried first and dropped" note in the README/article (the
+  single-verdict classifier) — a recorded design rejection reads as stronger originality than an add-on feature.
+
+### 6.2 Craft and execution — 25
+
+> *clean responsive UI, error handling, a well-organised repo and README*
+
+- **Responsive, mobile-first UI:** one column at 390 px, max 480 px; tap targets ≥ 44 px; system Korean font stack
+  (no external font requests); the staff card is a full-screen, high-contrast sheet designed to be **held up and read
+  from 1 m away** (32–40 px question text).
+- **Design tokens** in `src/styles.css`: ink `#12203a`, paper `#faf7f2`, safe green `#1f7a5c`, amber `#c7681f`,
+  risk red `#b3261e`; risk is encoded by *label + colour + position*, never colour alone.
+- **Error handling:** explicit states for too-large image, unreadable menu, model error, offline, empty profile —
+  each with a next action. (See §3 "Failure handling".)
+- **Repo hygiene:** MIT `LICENSE` at the root, this README, `article-draft-en.md`, no secrets, `.gitignore` covers
+  `.amplify/`, `.secrets/`, `amplify.local.json`, `.env*.local`.
+- **The three screens to screenshot for the submission gallery:** candidate list with reasons · Staff Question Card ·
+  safe-places journal.
+
+### 6.3 Usefulness and impact — 25
+
+> *name a specific user, show the problem clearly*
+
+- **Named user:** a 20-something in Korea eating out often with a soy/wheat/shrimp allergy, and an exchange student
+  who cannot read the menu — the ko/en toggle serves the second user directly.
+- **Impact is concrete:** fewer "is this okay?" guesses, a card the guest can show instead of an awkward
+  explanation, a journal that makes the next restaurant choice faster.
+- **Honest scope is a feature:** the app never says "safe"; it says "candidate" and "ask this". That protects the
+  Impact claim from a "medical device" objection.
+- **Community share (optional bonus):** the Staff Question Card component and the prompt schema are MIT — a reusable
+  `StaffQuestionCard` can be lifted into any menu-allergy app.
+- **To strengthen before submission:** one real testimonial/screenshot from a test with a friend, and before/after
+  wording comparing "a wall of menu text" with "three candidates + one question".
+
+### 6.4 Creativity and storytelling — 25
+
+> *the article and the video are the score here*
+
+- **Article (`article-draft-en.md`):** opens with the three-second moment at the table, has one clear "aha" turn
+  (the question card, not the verdict), concrete tips, honest lessons, and a **running-costs** section with real
+  numbers. About 1,500 words (minimum 500), pinned in Builder Center under the hackathon.
+- **Video (3 min, < 3:00):** say the competition name **"AWS Amplify Your Ideas"** out loud in the first 20 seconds;
+  put **`#AWSAmplifyCompetition`** at the very start of the YouTube description (a miss costs points).
+  Storyboard in §7.
+- **One story, not a feature list:** "I built a lens that does not pretend to know what is in the kitchen — it helps
+  you ask."
+- **To strengthen before submission:** end the video on the staff card being held up at a table, not on a dashboard.
+
+### 6.5 The Ship Gate — all 8 required submission items
+
+| # | Requirement | Where it stands in this repo | Status |
+|---|---|---|---|
+| ① | `aws agent-toolkit add-skill --skill-name aws-amplify` installed & used (evidence) | command in §4.1; keep screenshot | ⬜ user to run |
+| ② | Deployed with AWS Amplify **Gen 3** (`aws amplifygen3`), free tier | `amplify.jsonc`, §4.5 | ⬜ user to deploy |
+| ③ | Public URL alive for the whole judging period | — | ⬜ after deploy |
+| ④ | Public GitHub repo with README + **OSI license** | `LICENSE` (MIT), this README | ✅ scaffolded |
+| ⑤ | Video < 3 min · competition name spoken · YouTube description starts with `#AWSAmplifyCompetition` | §7 storyboard | ⬜ record |
+| ⑥ | Builder Center article ≥ 500 words | `article-draft-en.md` (~1,500 words) | ✅ draft |
+| ⑦ | One category tag | Daily life enhancement (or Commercial potential) | ⬜ choose |
+| ⑧ | New, unpublished app | brand-new build | ✅ |
+
+---
+
+## 7. Demo video storyboard — 3:00 max (aim 2:40)
+
+| Time | Picture | Voice / text |
+|---|---|---|
+| 0:00–0:10 | Phone held over a printed menu board at a table; the app's scan button | "Hi — this is AllergyLens, built for the **AWS Amplify Your Ideas** hackathon." (say the name aloud) |
+| 0:10–0:35 | The problem: a menu wall; 3 seconds before the server arrives; the old habit (guessing) | "If you have a soy or wheat allergy, the menu does not tell you what you need to know…" |
+| 0:35–1:05 | Profile chips → photo → candidates appear with reason chains | "I scan the menu. It doesn't say 'safe' — it shows me the candidates and why." |
+| 1:05–1:35 | Tap a candidate → **Staff Question Card** fills the screen → hold it up to someone | "This is the part I'm proud of: a question card I can just show the server." |
+| 1:35–1:55 | Tap "Not sure" → follow-up question; tap "Does not" → save to journal | "When the answer is 'not sure', it gives me a better question." |
+| 1:55–2:15 | Alternatives; journal screen | "Two safer choices from the same menu, and a record of the places that worked." |
+| 2:15–2:35 | Cut to laptop: `amplify.jsonc`, RLS SQL, server route, Bedrock integration; cost footnote close-up | "Under the hood: Amplify Gen 3 — Better Auth, Postgres with row-level security, the Data API, a Node route and Bedrock's Nova 2 Lite. About two tenths of a cent per scan." |
+| 2:35–2:40 | Logo + repo URL | "AllergyLens — scan, then ask. Link below." |
+
+Rules to respect while recording: **no AI-generated narration** — your own voice; the competition name is spoken in
+the video; description line 1 is `#AWSAmplifyCompetition`; keep the final file under 3:00.
+
+---
+
+## 8. Choosing a category
+
+Five categories, each with one champion ($15,000) and one runner-up ($5,000):
+
+- **Daily life enhancement** — default. The product is a daily-life tool for an individual with an allergy; the
+  articles and screens are all consumer-facing.
+- **Commercial potential** — alternate. Restaurants could offer a "guest mode" of the question card on a tablet at
+  the table (restaurant-funded, diner-facing). Pick this only if the project gallery shows Daily life is crowded
+  close to the deadline — the category tag can still be changed until submission.
+
+Check the project gallery in early January, count entries per category, and pick the less crowded of the two.
+
+---
+
+## 9. Roadmap / what I would build next
+
+1. **Menus in the wild:** menu boards in low light, handwritten specials, English-only tourist menus.
+2. **Photo history in S3** with a 7-day expiry (opt-in).
+3. **A shareable question card link** (a plain static HTML card that needs no account) — the fastest way to hand the
+   tool to someone else at the table.
+4. **Restaurant-confirmed profile:** after staff mark "Contains it / Does not", the guest can store that answer for
+   the next visit ("this sauce has no soy — confirmed 12 Jan").
+5. **Cost guard:** per-account daily scan cap so a public URL cannot be farmed for free Bedrock calls.
+
+---
+
+## 10. Rights and license
+
+MIT — see [`LICENSE`](./LICENSE). You may reuse, modify and redistribute the code and the Staff Question Card
+component with attribution. Third-party names (AWS, Amazon Bedrock, Nova) belong to their owners.

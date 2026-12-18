@@ -1,0 +1,21 @@
+// AWS Amplify Gen 3 app configuration for AllergyLens.
+// Commit this file. Do NOT put environment variables or secrets here —
+// use `aws amplifygen3 var set` (or `integration connect`).
+{
+  "name": "allergylens",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint server/index.mjs --route /api --static-dir dist",
+    "output_directory": ".amplify"
+  },
+  "env": {
+    "preview": {},
+    "production": {}
+  },
+  "backend": {
+    "auth": {
+      "appName": "AllergyLens",
+      "emailAndPassword": { "enabled": true }
+    }
+  }
+}
