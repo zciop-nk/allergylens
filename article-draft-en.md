@@ -1,7 +1,7 @@
 # The question is the product: building AllergyLens with AWS Amplify Gen 3
 
 **Category:** Daily life enhancement
-**Repository:** https://github.com/[handle]/aws-allergylens (add before submitting)
+**Repository:** https://github.com/zciop-nk/allergylens
 **Live app:** https://allergylens.amplify.app (add after `aws amplifygen3 deploy --env production`)
 **Tags:** `#AWSAmplifyCompetition` · `#AWSAmplify` · `#AmazonBedrock` · `#BuildOnAWS`
 

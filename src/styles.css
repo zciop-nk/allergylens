@@ -123,6 +123,12 @@ input, select { font-family: inherit; }
 
 /* ---------- scan ---------- */
 .scan-panel { display: grid; gap: 10px; }
+.text-scan { border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+.text-scan textarea {
+  width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; padding: 11px 12px;
+  font-size: 14px; background: #fff; color: var(--ink); resize: vertical; min-height: 84px;
+  line-height: 1.5; margin-bottom: 8px;
+}
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border-radius: 14px; border: 1px solid transparent; font-weight: 800; font-size: 15px;

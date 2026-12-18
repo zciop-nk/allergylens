@@ -1,7 +1,14 @@
 import { t } from '../lib/i18n.js'
 import { isDemoMode } from '../lib/backend.js'
 
-export default function TopBar({ lang, setLang, onSignOut }) {
+export default function TopBar({ lang, setLang, onSignOut, runtimeMode = isDemoMode ? 'mock' : 'amplify' }) {
+  const sub =
+    runtimeMode === 'amplify'
+      ? t(lang, 'tagline')
+      : runtimeMode === 'local'
+        ? t(lang, 'localNote')
+        : t(lang, 'demoNote')
+
   return (
     <header className="topbar">
       <div className="brand">
@@ -10,7 +17,7 @@ export default function TopBar({ lang, setLang, onSignOut }) {
         </div>
         <div>
           <span className="brand-name">AllergyLens</span>
-          <span className="brand-sub">{isDemoMode ? t(lang, 'demoNote') : t(lang, 'tagline')}</span>
+          <span className="brand-sub">{sub}</span>
         </div>
       </div>
       <div className="topbar-actions">

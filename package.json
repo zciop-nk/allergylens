@@ -1,17 +1,22 @@
 {
   "name": "allergylens",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "AllergyLens — scan a menu, get risk candidates with reasons, a staff question card, and safer alternatives. Built on AWS Amplify Gen 3.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
+    "server": "node server/serve.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@aws-amplifygen3/backend-client-js": "latest",
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@aws-sdk/client-bedrock-runtime": "^3.700.0",
     "dotenv": "^16.4.5",
     "hono": "^4.6.0",

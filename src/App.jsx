@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import * as api from './lib/backend.js'
 import { t } from './lib/i18n.js'
-import { MOCK_MENU_PHOTO } from './lib/mock.js'
+import { DEMO_MENU_TEXT } from './lib/mock.js'
 import TopBar from './components/TopBar.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
 import ProfileCard from './components/ProfileCard.jsx'
@@ -24,8 +24,14 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState(null)
   const [errorCode, setErrorCode] = useState(null)
   const [activeCandidate, setActiveCandidate] = useState(null)
+  const [runtimeMode, setRuntimeMode] = useState(api.isDemoMode ? 'mock' : 'amplify')
 
   useEffect(() => {
+    if (api.isDemoMode) {
+      api.checkHealth().then((h) => {
+        if (h?.ok) setRuntimeMode('local')
+      })
+    }
     api
       .getSession()
       .then(({ session }) => {
@@ -67,12 +73,12 @@ export default function App() {
     return !error
   }
 
-  async function runScan({ imageBase64, imageMime }) {
+  async function runScan({ imageBase64, imageMime, menuText }) {
     setScanState('scanning')
     setErrorCode(null)
     setActiveCandidate(null)
     try {
-      const data = await api.requestScan({ imageBase64, imageMime, lang, profile })
+      const data = await api.requestScan({ imageBase64, imageMime, lang, profile, menuText })
       setScanData(data)
       setScanState('done')
       api
@@ -101,9 +107,14 @@ export default function App() {
     }
   }
 
+  async function handleTextScan(menuText) {
+    setPreviewUrl(null)
+    await runScan({ menuText })
+  }
+
   async function handleDemoPhoto() {
-    setPreviewUrl(MOCK_MENU_PHOTO)
-    await runScan({ imageBase64: MOCK_MENU_PHOTO, imageMime: 'image/svg+xml' })
+    setPreviewUrl(null)
+    await runScan({ menuText: DEMO_MENU_TEXT })
   }
 
   function handleRescan() {
@@ -145,7 +156,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <TopBar lang={lang} setLang={setLang} onSignOut={handleSignOut} />
+      <TopBar lang={lang} setLang={setLang} onSignOut={handleSignOut} runtimeMode={runtimeMode} />
 
       <main className="screen">
         {tab === 'scan' && (
@@ -169,7 +180,13 @@ export default function App() {
                 />
 
                 <h2 className="section-title">{t(lang, 'scanTitle')}</h2>
-                <ScanPanel lang={lang} profile={profile} onPickPhoto={handlePickPhoto} onDemoPhoto={handleDemoPhoto} />
+                <ScanPanel
+                  lang={lang}
+                  profile={profile}
+                  onPickPhoto={handlePickPhoto}
+                  onDemoPhoto={handleDemoPhoto}
+                  onTextScan={handleTextScan}
+                />
               </>
             )}
 
@@ -258,6 +275,7 @@ function errorMessage(code, lang) {
     unreadable_result: '메뉴를 읽지 못했어요. 조명이 밝은 곳에서 다시 찍어 주세요.',
     model_error: '모델이 응답하지 않아요. 잠시 후 다시 시도해 주세요. (사진은 저장되지 않습니다)',
     empty_profile: '먼저 내 알레르기 프로필을 선택해 주세요.',
+    missing_input: '사진을 찍거나 메뉴 이름을 입력해 주세요.',
     daily_cap_reached: '오늘 스캔 한도를 넘었어요. 내일 다시 시도해 주세요.',
     image_failed: '사진을 열지 못했어요. 다른 사진으로 시도해 주세요.',
     scan_failed: '스캔에 실패했어요. 다시 시도해 주세요.',
@@ -267,6 +285,7 @@ function errorMessage(code, lang) {
     unreadable_result: 'Could not read this menu. Try again in better light.',
     model_error: 'The model did not answer. Try again shortly. (Your photo is not stored.)',
     empty_profile: 'Pick at least one allergen in your profile first.',
+    missing_input: 'Take a photo or type the dish names first.',
     daily_cap_reached: 'Daily scan limit reached. Try again tomorrow.',
     image_failed: 'Could not open that photo. Try another one.',
     scan_failed: 'Scan failed. Please try again.',

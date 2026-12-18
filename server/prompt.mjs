@@ -16,6 +16,11 @@ const PRICE_TABLE = [
   { match: /nova-2-lite/i, label: 'Nova 2 Lite', inputPerM: 0.33, outputPerM: 2.75 },
   { match: /nova-lite/i, label: 'Nova Lite', inputPerM: 0.06, outputPerM: 0.24 },
   { match: /nova-pro/i, label: 'Nova Pro', inputPerM: 0.8, outputPerM: 3.2 },
+  // Optional OpenAI provider (OPENAI_API_KEY) — approximate list prices per 1M tokens.
+  { match: /gpt-4o-mini/i, label: 'GPT-4o mini', inputPerM: 0.15, outputPerM: 0.6 },
+  { match: /gpt-4o/i, label: 'GPT-4o', inputPerM: 2.5, outputPerM: 10.0 },
+  { match: /gpt-4\.1-mini/i, label: 'GPT-4.1 mini', inputPerM: 0.4, outputPerM: 1.6 },
+  { match: /gpt-4\.1/i, label: 'GPT-4.1', inputPerM: 2.0, outputPerM: 8.0 },
 ]
 
 export function priceFor(modelId = '') {
@@ -87,13 +92,17 @@ Rules:
    alternatives [], and explain in note_ko / note_en.
 8. Write every text field in BOTH Korean and English. Do not give medical advice. Keep dish text inside the schema above.`
 
-export function buildUserText({ allergens = [], severity = 'moderate' }, lang = 'ko') {
-  return [
+export function buildUserText({ allergens = [], severity = 'moderate', menuText = '' }, lang = 'ko') {
+  const lines = [
     `Diner's allergens: ${allergens.join(', ')}`,
     `Severity: ${severity}`,
     `Preferred language for the on-screen summary: ${lang}`,
-    'Read the menu photo and return the JSON object described in the system prompt.',
-  ].join('\n')
+  ]
+  if (typeof menuText === 'string' && menuText.trim()) {
+    lines.push('Menu text typed by the diner (use it together with any photo):', menuText.trim().slice(0, 4000))
+  }
+  lines.push('Read the menu (photo and/or text) and return the JSON object described in the system prompt.')
+  return lines.join('\n')
 }
 
 export const REPAIR_PROMPT =

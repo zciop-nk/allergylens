@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { t } from '../lib/i18n.js'
 import { isDemoMode } from '../lib/backend.js'
 
-export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto }) {
+export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto, onTextScan }) {
   const inputRef = useRef(null)
+  const [menuText, setMenuText] = useState('')
   const ready = profile.allergens.length > 0
 
   return (
@@ -27,6 +28,27 @@ export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto }) {
         <button className="btn btn-primary" disabled={!ready} onClick={() => inputRef.current?.click()}>
           ◉ {t(lang, 'pickPhoto')}
         </button>
+
+        <div className="text-scan">
+          <label className="xsmall" htmlFor="menu-text" style={{ display: 'block', marginBottom: 6 }}>
+            {t(lang, 'scanTextLabel')}
+          </label>
+          <textarea
+            id="menu-text"
+            rows={3}
+            value={menuText}
+            onChange={(e) => setMenuText(e.target.value)}
+            placeholder={t(lang, 'scanTextPlaceholder')}
+          />
+          <button
+            className="btn btn-ghost"
+            disabled={!ready || menuText.trim().length < 2}
+            onClick={() => onTextScan?.(menuText)}
+          >
+            ⌨ {t(lang, 'scanTextButton')}
+          </button>
+        </div>
+
         {isDemoMode && (
           <button className="btn btn-ghost" disabled={!ready} onClick={onDemoPhoto}>
             {t(lang, 'demoPhoto')}

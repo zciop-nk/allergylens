@@ -3,6 +3,17 @@
 
 export const DEMO_PROFILE = { allergens: ['soy', 'wheat', 'shrimp'], severity: 'moderate' }
 
+// Menu text typed into the scan panel's text box for the demo (also used by the
+// server's local demo engine when a photo is sent without a vision model).
+export const DEMO_MENU_TEXT = [
+  '된장찌개 9,000',
+  '옛날 튀김만두 8,000',
+  '간장게장 15,000',
+  '비빔밥 10,000',
+  '해물파전 14,000',
+  '삼계탕 16,000',
+].join('\n')
+
 export const MOCK_RESULT = {
   menu_confidence: 'medium',
   candidates: [

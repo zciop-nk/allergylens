@@ -9,6 +9,30 @@ const BACKEND_KEY = typeof __BACKEND_KEY__ !== 'undefined' ? __BACKEND_KEY__ : '
 
 export const isDemoMode = !BACKEND_URL
 
+// 'amplify' when the Amplify Gen 3 backend URL is configured at build time,
+// otherwise local/mock mode. `checkHealth()` upgrades 'mock' -> 'local' when the
+// local Node server (npm run server) answers.
+let runtimeMode = isDemoMode ? 'mock' : 'amplify'
+export function getRuntimeMode() {
+  return runtimeMode
+}
+
+export async function checkHealth() {
+  if (!isDemoMode) return { ok: true, mode: 'amplify' }
+  try {
+    const res = await fetch('/api/health')
+    if (!res.ok) return null
+    const json = await res.json()
+    if (json?.ok) {
+      runtimeMode = 'local'
+      return json
+    }
+  } catch {
+    /* no local server — stay in mock demo mode */
+  }
+  return null
+}
+
 let _client
 function db() {
   if (!_client) _client = createClient(BACKEND_URL, BACKEND_KEY)
@@ -153,36 +177,67 @@ export async function logScan({ modelLabel, usage, costUsd, candidateCount }) {
 }
 
 // ---------------------------------------------------------------------------
-// /api/scan — Amplify Gen 3 server route (Bedrock Converse behind it)
+// /api/scan — Amplify Gen 3 server route (Bedrock / OpenAI / local engine)
 // ---------------------------------------------------------------------------
-export async function requestScan({ imageBase64, imageMime, lang, profile }) {
-  if (isDemoMode) {
-    await wait(1400)
+async function postScan({ imageBase64, imageMime, lang, profile, menuText }) {
+  const payload = {
+    lang,
+    profile: { allergens: profile.allergens, severity: profile.severity },
+  }
+  if (imageBase64) {
+    payload.imageBase64 = imageBase64
+    payload.imageMime = imageMime
+  }
+  if (menuText && menuText.trim()) payload.menuText = menuText
+
+  let res
+  try {
+    res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    const err = new Error('network')
+    err.code = 'network'
+    throw err
+  }
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    // A dev proxy returns a plain 500/502/504 without our JSON error body when
+    // the local server is down — treat that as offline so the mock can answer.
+    if (!json.error && res.status >= 500) {
+      const err = new Error('network')
+      err.code = 'network'
+      throw err
+    }
+    const err = new Error(json.error || 'scan_failed')
+    err.code = json.error || 'scan_failed'
+    throw err
+  }
+  return json
+}
+
+export async function requestScan({ imageBase64, imageMime, lang, profile, menuText }) {
+  if (!isDemoMode) return postScan({ imageBase64, imageMime, lang, profile, menuText })
+
+  // Demo build without the Amplify backend: use the local Node server when it
+  // is running (it works with or without AI keys), otherwise fall back to the
+  // bundled sample result so the UI is always demoable.
+  try {
+    return await postScan({ imageBase64, imageMime, lang, profile, menuText })
+  } catch (e) {
+    if (e.code !== 'network') throw e
+    await wait(900)
     return {
       result: MOCK_RESULT,
       usage: MOCK_USAGE,
       costUsd: MOCK_COST_USD,
       modelLabel: MOCK_MODEL_LABEL,
       krwPerUsd: 1400,
+      mode: 'mock',
     }
   }
-  const res = await fetch('/api/scan', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      imageBase64,
-      imageMime,
-      lang,
-      profile: { allergens: profile.allergens, severity: profile.severity },
-    }),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const err = new Error(json.error || 'scan_failed')
-    err.code = json.error || 'scan_failed'
-    throw err
-  }
-  return json
 }
 
 // ---------------------------------------------------------------------------

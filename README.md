@@ -46,13 +46,17 @@ aws-allergylens/
 ├── migrations/
 │   └── 0001_init.sql          ← Postgres tables + row-level security + grants
 ├── server/
-│   ├── index.mjs              ← Hono app: /api/health, /api/scan (Bedrock Converse)
-│   └── prompt.mjs             ← system prompt, output schema, cost estimator
+│   ├── index.mjs              ← Hono app factory (createApp): /api/health, /api/scan
+│   ├── prompt.mjs             ← system prompt, output schema, cost estimator
+│   ├── analyzer.mjs           ← local demo engine (no-key fallback: menu text → candidates)
+│   └── serve.mjs              ← local Node server for dev/demo (npm run server, :8787)
+├── tests/                     ← node:test suites (npm test)
+│   ├── prompt.test.mjs · analyzer.test.mjs · api.test.mjs · migration.test.mjs
 ├── src/
 │   ├── App.jsx                ← screens & state machine
 │   ├── styles.css             ← design system (also used by prototype/index.html)
 │   ├── lib/
-│   │   ├── backend.js         ← @aws-amplifygen3/backend-client-js wrapper
+│   │   ├── backend.js         ← Amplify client wrapper + local server / mock fallback
 │   │   ├── i18n.js            ← ko / en strings
 │   │   └── mock.js            ← sample scan result (demo mode)
 │   └── components/
@@ -123,23 +127,28 @@ flowchart LR
 
 **Request flow of one scan**
 
-1. Client compresses the photo to a JPEG ≤ ~1.5 MB (canvas, 1600 px long edge) and sends
-   `POST /api/scan` with `{ imageBase64, imageMime, lang, profile: { allergens, severity } }`.
-2. `server/index.mjs` validates the body, builds the prompt with the user's allergen list, and calls Bedrock
-   (`ConverseCommand`, image block + text block, `temperature: 0.2`, `maxTokens: 1200`).
-3. The model must answer in JSON matching the schema in `server/prompt.mjs` (candidates with reasons, evidence,
+1. The client sends `POST /api/scan` with `{ imageBase64?, imageMime?, menuText?, lang, profile: { allergens, severity } }`.
+   A photo is compressed in the browser first (canvas, JPEG q=0.82, 1600 px long edge). Either a photo or typed
+   menu text (`menuText`, one dish per line) is enough — both can be sent together.
+2. `server/index.mjs` validates the body, builds the prompt with the user's allergen list (and typed menu text),
+   and calls the configured AI provider:
+   - **Amazon Bedrock** when `BEDROCK_MODEL_ID` is set (Converse API, image block + text block, `temperature: 0.2`, `maxTokens: 1200`);
+   - **OpenAI / OpenAI-compatible** when `OPENAI_API_KEY` is set (`OPENAI_MODEL`, optional `OPENAI_BASE_URL`);
+   - **Local demo engine** (`server/analyzer.mjs`) when no key is configured (or `AI_PROVIDER=local`): a transparent
+     Korean-kitchen rule base analyzes the typed menu, or the six-dish sample menu when only a photo was sent. Cost is ₩0.
+3. Cloud providers must answer in JSON matching the schema in `server/prompt.mjs` (candidates with reasons, evidence,
    a Korean + English question, a follow-up question for "not sure", two safer alternatives, a one-line note).
-4. Server parses/validates the JSON, computes `costUsd` from `usage.inputTokens` / `usage.outputTokens`, returns
-   `{ result, usage, costUsd }`.
+4. Server parses/validates the JSON (one repair retry if it is not JSON), computes `costUsd` from real token counts,
+   returns `{ result, usage, costUsd, modelLabel, mode }` (`mode: 'local' | 'bedrock' | 'openai'`).
 5. The signed-in client inserts a `scan_events` row (tokens, cost, model) through the Data API — RLS scopes it to the
-   user.
+   user. (In local demo mode profile/journal use localStorage.)
 6. The UI renders candidates → staff card → alternatives; "ate safely here" inserts a `safe_places` row.
 
 **Failure handling built in** (Craft & execution is 25 % of the score): image too large → 413 with a plain message;
 model returns non-JSON → one repair retry (re-ask with "return only JSON") then a friendly "could not read this menu"
-state with a retry button; Bedrock throttling/403 → logged with the provider's error body and a clear UI message
-("The model did not answer — your photo was not stored"); offline → the last result stays on screen and the journal
-still saves later. No photo is stored on the server after the request finishes.
+state with a retry button; Bedrock/OpenAI throttling/403 → logged with the provider's error body and a clear UI message
+("The model did not answer — your photo was not stored"); offline → the UI falls back to the bundled mock result and
+the journal still saves to localStorage. No photo is stored on the server after the request finishes.
 
 ---
 
@@ -245,9 +254,39 @@ plan a backend **pauses after 7 days without activity** — check the environmen
 again before the judging window ends. The Basic plan allows 2 environments per app (preview + production) — that is
 exactly what this project has.
 
-**Demo mode (no backend).** With no `AMPLIFY_BACKEND_URL` in the page (plain `npm run dev`), the UI falls back to
-`src/lib/mock.js` and `prototype/index.html` is the same flow in one static file. This is how the video can be shot
-before the cloud pieces are ready.
+**Demo mode (no backend).** With no `AMPLIFY_BACKEND_URL` in the page (plain `npm run dev`), the UI talks to the
+local Node server when it is running and falls back to `src/lib/mock.js` when it is not.
+
+### 4.6 Run locally without AWS (no AI key needed)
+
+```bash
+npm install
+npm test                 # 28 tests: prompt, local analyzer, API validation, OpenAI mock, migration/RLS checks
+npm run build            # Vite production build → dist/
+
+# Terminal 1 — local API server on http://127.0.0.1:8787 (serves /api/health, /api/scan)
+npm run server
+
+# Terminal 2 — Vite dev server on http://localhost:5173 (proxies /api/* to :8787)
+npm run dev
+```
+
+With no key the server answers in **local demo mode**: type dish names into the “또는 메뉴 이름을 직접 입력하세요”
+box (or press “데모 메뉴로 체험하기”), and the profile → candidates → Staff Question Card → alternatives → journal flow
+runs end-to-end with ₩0 cost. A photo in local mode analyzes the sample menu and says so in the note.
+
+To use a real model locally, either set `OPENAI_API_KEY` (+ optional `OPENAI_MODEL`, `OPENAI_BASE_URL`) in `.env`
+for the Node server, or run inside `aws amplifygen3 local run` where the Bedrock integration injects
+`BEDROCK_MODEL_ID` / `BEDROCK_REGION`.
+
+| Env var | Purpose | Default |
+|---|---|---|
+| `AI_PROVIDER` | `auto` \| `bedrock` \| `openai` \| `local` | `auto` |
+| `BEDROCK_MODEL_ID` / `BEDROCK_REGION` | Amplify Bedrock integration (Nova 2 Lite etc.) | — |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_BASE_URL` | Optional OpenAI-compatible provider | `gpt-4o-mini` / `https://api.openai.com/v1` |
+| `DAILY_SCAN_CAP` | In-memory per-IP daily scan cap (`0` = off) | `40` |
+| `PORT` | Local server port (`server/serve.mjs`) | `8787` |
+| `AMPLIFY_BACKEND_URL` / `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | Amplify Gen 3 client build vars (set by Amplify) | — |
 
 ---
 
@@ -277,7 +316,9 @@ Rates checked 2026-12-18 (USD, us-east-1 list):
 | 3,000 scans (a busy prototype) | $5.30 | $0 (within Basic allowances) | **≈ $5.30** |
 
 The app shows this per scan from `response.usage` — the footnote ("this scan: ₩2.5 · Nova 2 Lite · 1,150 in / 500 out")
-is computed on the server, not typed by hand.
+is computed on the server, not typed by hand. In local demo mode the footnote shows ≈ ₩0 · Local demo engine. With the
+optional OpenAI provider, pricing uses the same per-1M-token table in `server/prompt.mjs` (GPT-4o mini ≈ $0.00047 for
+the same token counts; GPT-4o / GPT-4.1 rows are included for reference).
 
 ---
 
