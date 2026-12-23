@@ -1,6 +1,6 @@
 # The question is the product: building AllergyLens with AWS Amplify Gen 3
 
-**Category:** Daily life enhancement
+**Category:** Daily life enhancement (default — see *Category choice guide* below for `Social good` and `Commercial potential`)
 **Repository:** https://github.com/zciop-nk/allergylens
 **Live app:** https://allergylens.amplify.app (add after `aws amplifygen3 deploy --env production`)
 **Tags:** `#AWSAmplifyCompetition` · `#AWSAmplify` · `#AmazonBedrock` · `#BuildOnAWS`
@@ -30,10 +30,14 @@ walnut, shellfish) and how severe each is. At a restaurant you photograph the me
 things — and deliberately not a fourth:
 
 1. **Risk candidates with reasons.** Not a verdict, a short list: *doenjang stew — high risk — doenjang (soy),
-   gochujang (wheat)*.
+   gochujang (wheat)*. Three real Korean menu scenarios — a hanjeongsik table (된장찌개), a bunsik counter
+   (김밥·떡볶이) and a seafood kalguksu house (바지락칼국수) — open with one tap so a visitor can compare the whole
+   result without photographing anything first, each with its own allergen profile and expected API cost.
 2. **A Staff Question Card.** One large, calm screen you can hand to the person behind the counter: "Does this sauce
    contain sesame oil or soy sauce?" — with three big buttons they can point to: **Contains it / Does not / Not
-   sure**.
+   sure**. A **one-tap read-aloud button** uses the browser's built-in Web Speech API (`ko-KR` / `en-US`) to speak
+   the question so staff can hear it over a noisy dining room; on a browser without speech synthesis the card shows a
+   plain fallback line instead of a dead button.
 3. **Two safer alternatives from the same menu**, with the reason each is safer.
 
 The fourth thing AllergyLens refuses to be is a safety oracle. No photo can prove what is in a restaurant kitchen, so
@@ -132,15 +136,45 @@ hundred scans cost about **$0.53**. Three thousand scans — a busy public proto
 the free Amplify plan. If I wanted it cheaper, switching the same prompt to Nova Lite ($0.06 in / $0.24 out per 1M)
 would bring one scan to roughly **$0.0002**, at some cost in reasoning quality on messy menus.
 
-The one line I did not expect to be proud of: the app shows this number to the user on every result
-("this scan: ₩2.5 · 1,150 in / 500 out"). Running costs are part of the product, not a footnote in a spreadsheet.
+On the result screen the footnote shows **tokens, USD and KRW for this scan** and, on the next line, the **1,000-scan
+monthly estimate** (≈ ₩2,457 / $1.76 for Nova 2 Lite). The one line I did not expect to be proud of: the app shows this
+number to the user on every result ("this scan: ≈ ₩2.5 ($0.0018) · 1,150 in / 500 out tokens"). Running costs are part
+of the product, not a footnote in a spreadsheet.
 
-## Category and links
+## Category choice guide
 
-**Category:** Daily life enhancement.
+Only one category tag can be submitted. Which one fits AllergyLens:
 
-- Repository (MIT): https://github.com/[handle]/aws-allergylens
-- Live app: https://allergylens.amplify.app
+| Category | What it rewards | Fit for AllergyLens |
+|---|---|---|
+| **Daily life enhancement** (default) | A consumer tool that makes an everyday task easier for one person | Strongest — a diner with an allergy at the table, mobile-first screens, ko/en toggle |
+| **Social good** | Public benefit, access or safety impact beyond the paying user | Real — allergy safety for diners who cannot read Korean, ₩0 per scan on the free tier, MIT-licensed question card others can reuse. Pick it only if Daily life is crowded and the impact story (named user, free access, open-source share) is written out |
+| **Commercial potential** | A believable market and business | Weaker today — a per-table restaurant "guest mode" is a roadmap idea, not a shipped feature |
+
+**Chosen category:** Daily life enhancement. I will check the Builder Center gallery in early January, count entries per
+category and keep this tag unless Daily life is visibly crowded and the Social good story is stronger.
+
+## Submission checklist (Ship Gate)
+
+- [ ] ① **Amplify skill (required evidence):** `aws agent-toolkit add-skill --skill-name aws-amplify` installed and
+      **used** — screenshots in `docs/submission-evidence/`:
+      `01_amplify_skill_install.png` (install command + output), `02_amplify_skill_list.png` (skill listed),
+      `03_amplify_skill_used.png` (skill in use during the build/deploy)
+- [ ] ② Deployed with AWS Amplify **Gen 3** (`aws amplifygen3 deploy --env production`) — `04_amplifygen3_deploy.png`
+- [ ] ③ Public URL alive for the judging period — `05_live_url.png`
+- [ ] ④ Public GitHub repo with README + OSI license (MIT) — `06_github_repo_license.png`
+- [ ] ⑤ Video < 3 min, competition name spoken, YouTube description line 1 = `#AWSAmplifyCompetition` —
+      `07_youtube_description.png`
+- [ ] ⑥ This Builder Center article ≥ 500 words, pinned under the hackathon — `08_article_published.png`
+- [ ] ⑦ One category tag chosen (see the guide above) — `09_category_selected.png`
+- [ ] ⑧ New, unpublished app
+- [ ] ✨ Product screenshots: `10_tts_question_card.png` (read-aloud button), `11_scenario_presets.png`
+      (three menu scenarios), `12_cost_footnote.png` (per-scan + 1,000-scan cost)
+
+## Links
+
+- Repository (MIT): https://github.com/zciop-nk/allergylens
+- Live app: https://allergylens.amplify.app (to be added after `aws amplifygen3 deploy --env production`)
 - Demo video (under 3 minutes): https://youtu.be/[video-id]
 
 If you have a food allergy and you eat out in Korea — or anywhere — I would love for you to try it and tell me what

@@ -1,15 +1,30 @@
 import { allergenLabel, t } from '../lib/i18n.js'
+import { formatKrw, formatUsd } from '../lib/cost.js'
 import CostFootnote from './CostFootnote.jsx'
 
-export default function ResultView({ lang, result, usage, costUsd, modelLabel, krwPerUsd, onAskStaff, onRescan }) {
+export default function ResultView({ lang, result, usage, costUsd, modelLabel, krwPerUsd, scenario, onAskStaff, onRescan }) {
   const note = lang === 'ko' ? result.note_ko : result.note_en
   const candidates = result.candidates ?? []
   const alternatives = result.alternatives ?? []
+  const scenarioKrw = scenario ? scenario.costUsd * (scenario.krwPerUsd || 1400) : 0
 
   return (
     <>
+      {scenario && (
+        <div className="scenario-banner" role="note">
+          <div className="scenario-kicker">{t(lang, 'presetBanner')}</div>
+          <div className="scenario-title">{lang === 'ko' ? scenario.title_ko : scenario.title_en}</div>
+          <div className="scenario-meta">
+            {t(lang, 'presetProfileLabel')}: {scenario.allergens.map((a) => allergenLabel(a, lang)).join(' · ')}
+          </div>
+          <div className="scenario-meta">
+            {t(lang, 'presetExpectedCost')}: {formatKrw(scenarioKrw, lang)} ({formatUsd(scenario.costUsd)})
+          </div>
+        </div>
+      )}
+
       {note && (
-        <p className="muted small" style={{ marginTop: 0 }}>
+        <p className="muted small" style={{ marginTop: scenario ? 10 : 0 }}>
           {note}
         </p>
       )}
@@ -69,7 +84,14 @@ export default function ResultView({ lang, result, usage, costUsd, modelLabel, k
         </div>
       )}
 
-      <CostFootnote lang={lang} usage={usage} costUsd={costUsd} modelLabel={modelLabel} krwPerUsd={krwPerUsd} />
+      <CostFootnote
+        lang={lang}
+        usage={usage}
+        costUsd={costUsd}
+        modelLabel={modelLabel}
+        krwPerUsd={krwPerUsd}
+        estimated={Boolean(scenario)}
+      />
 
       <button className="btn btn-ghost" style={{ marginTop: 14 }} onClick={onRescan}>
         {t(lang, 'retry')}

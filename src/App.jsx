@@ -21,6 +21,7 @@ export default function App() {
 
   const [scanState, setScanState] = useState('idle') // idle | scanning | done | error
   const [scanData, setScanData] = useState(null)
+  const [activePreset, setActivePreset] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
   const [errorCode, setErrorCode] = useState(null)
   const [activeCandidate, setActiveCandidate] = useState(null)
@@ -77,6 +78,7 @@ export default function App() {
     setScanState('scanning')
     setErrorCode(null)
     setActiveCandidate(null)
+    setActivePreset(null)
     try {
       const data = await api.requestScan({ imageBase64, imageMime, lang, profile, menuText })
       setScanData(data)
@@ -117,11 +119,41 @@ export default function App() {
     await runScan({ menuText: DEMO_MENU_TEXT })
   }
 
+  // One-tap scenario preset: a complete result in the same shape the model
+  // returns, with its own allergen profile and expected Nova 2 Lite cost.
+  async function handlePreset(preset) {
+    setPreviewUrl(null)
+    setErrorCode(null)
+    setActiveCandidate(null)
+    setActivePreset(preset)
+    setScanState('scanning')
+    await new Promise((r) => setTimeout(r, 350))
+    const data = {
+      result: preset.result,
+      usage: preset.usage,
+      costUsd: preset.costUsd,
+      modelLabel: preset.modelLabel,
+      krwPerUsd: preset.krwPerUsd,
+      mode: 'preset',
+    }
+    setScanData(data)
+    setScanState('done')
+    api
+      .logScan({
+        modelLabel: data.modelLabel,
+        usage: data.usage,
+        costUsd: data.costUsd,
+        candidateCount: data.result?.candidates?.length ?? 0,
+      })
+      .catch(() => {})
+  }
+
   function handleRescan() {
     setScanState('idle')
     setScanData(null)
     setPreviewUrl(null)
     setActiveCandidate(null)
+    setActivePreset(null)
   }
 
   async function handleSaveSafe(entry) {
@@ -186,6 +218,7 @@ export default function App() {
                   onPickPhoto={handlePickPhoto}
                   onDemoPhoto={handleDemoPhoto}
                   onTextScan={handleTextScan}
+                  onPreset={handlePreset}
                 />
               </>
             )}
@@ -234,6 +267,7 @@ export default function App() {
                   costUsd={scanData.costUsd}
                   modelLabel={scanData.modelLabel}
                   krwPerUsd={scanData.krwPerUsd}
+                  scenario={activePreset}
                   onAskStaff={setActiveCandidate}
                   onRescan={handleRescan}
                 />
