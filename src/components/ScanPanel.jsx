@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
-import { t } from '../lib/i18n.js'
+import { allergenLabel, t } from '../lib/i18n.js'
 import { isDemoMode } from '../lib/backend.js'
+import { formatKrw, formatUsd } from '../lib/cost.js'
+import { MENU_PRESETS } from '../lib/presets.js'
 
-export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto, onTextScan }) {
+export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto, onTextScan, onPreset }) {
   const inputRef = useRef(null)
   const [menuText, setMenuText] = useState('')
   const ready = profile.allergens.length > 0
@@ -54,6 +56,37 @@ export default function ScanPanel({ lang, profile, onPickPhoto, onDemoPhoto, onT
             {t(lang, 'demoPhoto')}
           </button>
         )}
+
+        <div className="preset-section">
+          <div className="preset-head">
+            <strong>{t(lang, 'presetTitle')}</strong>
+            <span className="xsmall">{t(lang, 'presetHint')}</span>
+          </div>
+          <div className="preset-grid">
+            {MENU_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="preset-card"
+                onClick={() => onPreset?.(preset)}
+              >
+                <span className="preset-emoji" aria-hidden="true">
+                  {preset.emoji}
+                </span>
+                <span className="preset-name">{lang === 'ko' ? preset.title_ko : preset.title_en}</span>
+                <span className="preset-desc">{lang === 'ko' ? preset.desc_ko : preset.desc_en}</span>
+                <span className="preset-meta">
+                  {preset.allergens.map((a) => allergenLabel(a, lang)).join(' · ')}
+                </span>
+                <span className="preset-cost">
+                  {t(lang, 'presetExpectedCost')}: {formatKrw(preset.costUsd * preset.krwPerUsd, lang)} (
+                  {formatUsd(preset.costUsd)})
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {!ready && (
           <div className="xsmall">
             {lang === 'ko'

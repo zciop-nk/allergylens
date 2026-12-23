@@ -1,6 +1,6 @@
 # AllergyLens — Scan the menu, ask the right question
 
-**AWS Amplify Your Ideas Hackathon 2027** · Category: **Daily life enhancement** (default; `Commercial potential` is the alternate — see [Choosing a category](#choosing-a-category))
+**AWS Amplify Your Ideas Hackathon 2027** · Category: **Daily life enhancement** (default; `Social good` and `Commercial potential` are the alternates — see [Choosing a category](#choosing-a-category))
 **License:** [MIT](./LICENSE) (OSI-approved — shown at the top of this repository, as the rules require)
 **Live URL:** _to be added after the first `aws amplifygen3 deploy`_ · **Demo video:** _to be added_ · **Article:** [`article-draft-en.md`](./article-draft-en.md)
 
@@ -18,16 +18,20 @@ and the server is already on the way.
 1. **Profile.** Once: pick your allergens (soy, wheat, shrimp, egg, milk, peanut, walnut, shellfish…) and how severe
    they are. Stored in your account, private to you by row-level security.
 2. **Scan.** Take a photo of the menu board or a dish. AllergyLens returns **risk candidates** — never one "safe/unsafe"
-   verdict — each with the chain that explains *why*: `된장찌개 → doenjang (soy) + gochujang (wheat)`.
+   verdict — each with the chain that explains *why*: `된장찌개 → doenjang (soy) + gochujang (wheat)`. Three
+   **real Korean menu scenarios** (한정식·된장찌개 / 분식·김밥 / 해산물·칼국수) can be opened with one tap to compare the
+   full result — candidates, reason chains, "Not sure" follow-ups, two alternatives and the expected API cost.
 3. **Ask.** Tap a candidate and the screen becomes a **Staff Question Card**: one large question to hold up to the
    server ("Does this sauce contain sesame oil or soy sauce?"), the allergens to confirm as chips, and three big
    buttons the staff can point at — **Contains it / Does not / Not sure**. "Not sure" is a normal answer, not an error:
-   the card answers it with a second, more concrete question.
+   the card answers it with a second, more concrete question. A **one-tap read-aloud button** speaks the question
+   through the browser's built-in Web Speech API (`ko-KR` / `en-US`) so staff can hear it in a noisy restaurant;
+   browsers without speech synthesis get a plain fallback line instead of a dead button.
 4. **Choose.** Two **safer alternatives from the same menu**, with the reason each is safer.
 5. **Remember.** Mark a meal as "ate safely here" → it lands in the **safe-places journal**, so next time you already
    know where to go.
-6. **Cost, honestly.** A one-line footnote shows what this scan cost to run (tokens + USD + KRW). It is the same number
-   the article reports.
+6. **Cost, honestly.** A footnote shows what this scan cost to run — tokens, USD and KRW — and what the same scan
+   would cost **at 1,000 scans a month**. It is the same number the article reports.
 
 Designed mobile-first (390 px), with a Korean / English toggle. Every string exists in both languages because the
 question card has to be readable by the person behind the counter.
@@ -58,11 +62,16 @@ aws-allergylens/
 │   ├── lib/
 │   │   ├── backend.js         ← Amplify client wrapper + local server / mock fallback
 │   │   ├── i18n.js            ← ko / en strings
-│   │   └── mock.js            ← sample scan result (demo mode)
+│   │   ├── mock.js            ← sample scan result (demo mode)
+│   │   ├── tts.js             ← Web Speech API read-aloud state machine (ko-KR / en-US)
+│   │   ├── cost.js            ← per-scan + 1,000-scans/month cost math & formatting
+│   │   └── presets.js         ← 3 real Korean menu scenarios with full results and expected cost
 │   └── components/
 │       ├── TopBar.jsx           ├── ProfileCard.jsx      ├── ScanPanel.jsx
 │       ├── ResultView.jsx       ├── StaffQuestionCard.jsx ├── SafeJournal.jsx
 │       └── CostFootnote.jsx
+├── docs/
+│   └── submission-evidence/   ← screenshot slots for the Amplify skill and Ship Gate items
 └── prototype/
     └── index.html             ← zero-dependency clickable prototype (open in any browser)
 ```
@@ -261,7 +270,8 @@ local Node server when it is running and falls back to `src/lib/mock.js` when it
 
 ```bash
 npm install
-npm test                 # 28 tests: prompt, local analyzer, API validation, OpenAI mock, migration/RLS checks
+npm test                 # 44 tests: prompt, local analyzer, API validation, OpenAI mock, migration/RLS checks,
+                         # plus TTS state machine, scenario presets, cost math and submission-checklist checks
 npm run build            # Vite production build → dist/
 
 # Terminal 1 — local API server on http://127.0.0.1:8787 (serves /api/health, /api/scan)
@@ -313,12 +323,16 @@ Rates checked 2026-12-18 (USD, us-east-1 list):
 |---|---|---|---|
 | Home use, 30 scans | $0.05 | $0 | **≈ $0.05** |
 | Small trial, 300 scans | $0.53 | $0 | **≈ $0.53** |
+| **1,000 scans (the comparison basis in the UI)** | **$1.76** (≈ ₩2,457) | $0 | **≈ $1.76** |
 | 3,000 scans (a busy prototype) | $5.30 | $0 (within Basic allowances) | **≈ $5.30** |
 
-The app shows this per scan from `response.usage` — the footnote ("this scan: ₩2.5 · Nova 2 Lite · 1,150 in / 500 out")
-is computed on the server, not typed by hand. In local demo mode the footnote shows ≈ ₩0 · Local demo engine. With the
-optional OpenAI provider, pricing uses the same per-1M-token table in `server/prompt.mjs` (GPT-4o mini ≈ $0.00047 for
-the same token counts; GPT-4o / GPT-4.1 rows are included for reference).
+The app shows this per scan from `response.usage` — the footnote ("this scan: ≈ ₩2.5 ($0.0018) · Nova 2 Lite · 1,150 in /
+500 out tokens") and one line below it, **"at 1,000 scans/month: ≈ ₩2,457 ($1.76)"**, are computed on the server from
+real token counts and `USD_TO_KRW`, not typed by hand (`src/lib/cost.js`). In local demo mode the footnote shows
+≈ ₩0 / $0.00 · Local demo engine, and the 1,000-scan line reads ₩0. The three scenario presets show their own
+**expected** Nova 2 Lite cost (₩2.4–2.6 per scan) marked as a list-price estimate. With the optional OpenAI provider,
+pricing uses the same per-1M-token table in `server/prompt.mjs` (GPT-4o mini ≈ $0.00047 for the same token counts;
+GPT-4o / GPT-4.1 rows are included for reference).
 
 ---
 
@@ -389,14 +403,35 @@ sentence in the rules.
 
 | # | Requirement | Where it stands in this repo | Status |
 |---|---|---|---|
-| ① | `aws agent-toolkit add-skill --skill-name aws-amplify` installed & used (evidence) | command in §4.1; keep screenshot | ⬜ user to run |
+| ① | `aws agent-toolkit add-skill --skill-name aws-amplify` installed & used (**evidence required**) | command in §4.1; screenshot slots in [`docs/submission-evidence/README.md`](./docs/submission-evidence/README.md) | ⬜ user to run · 📸 capture |
 | ② | Deployed with AWS Amplify **Gen 3** (`aws amplifygen3`), free tier | `amplify.jsonc`, §4.5 | ⬜ user to deploy |
 | ③ | Public URL alive for the whole judging period | — | ⬜ after deploy |
 | ④ | Public GitHub repo with README + **OSI license** | `LICENSE` (MIT), this README | ✅ scaffolded |
 | ⑤ | Video < 3 min · competition name spoken · YouTube description starts with `#AWSAmplifyCompetition` | §7 storyboard | ⬜ record |
 | ⑥ | Builder Center article ≥ 500 words | `article-draft-en.md` (~1,500 words) | ✅ draft |
-| ⑦ | One category tag | Daily life enhancement (or Commercial potential) | ⬜ choose |
+| ⑦ | One category tag | Daily life enhancement · Social good · Commercial potential (§8) | ⬜ choose |
 | ⑧ | New, unpublished app | brand-new build | ✅ |
+
+### 6.6 Evidence capture slots (Amplify skill + Ship Gate)
+
+The rules require evidence that the **AWS Agent Toolkit `aws-amplify` skill** was installed and actually used. Keep
+every screenshot in [`docs/submission-evidence/`](./docs/submission-evidence/README.md) under the file names listed
+there so the Builder Center form and the article can quote them:
+
+| Slot | File | What must be visible |
+|---|---|---|
+| ①-a Install | `01_amplify_skill_install.png` | Terminal: `aws agent-toolkit add-skill --skill-name aws-amplify` and its success output |
+| ①-b Installed | `02_amplify_skill_list.png` | `aws agent-toolkit skills list` (or equivalent) showing `aws-amplify` installed with version |
+| ①-c Used | `03_amplify_skill_used.png` | The skill in use: a command/output or editor/doc snippet produced while building/deploying AllergyLens (e.g. `amplifygen3` step or the Gen 3 guide it generated) |
+| ② Deploy | `04_amplifygen3_deploy.png` | `aws amplifygen3 deploy --env production` success output |
+| ③ Live | `05_live_url.png` | The public URL answering 200 with the app loaded |
+| ④ Repo | `06_github_repo_license.png` | Public repo header showing README and the MIT `LICENSE` |
+| ⑤ Video | `07_youtube_description.png` | YouTube description whose first line is `#AWSAmplifyCompetition` |
+| ⑥ Article | `08_article_published.png` | Builder Center article page (≥ 500 words) linked to the hackathon |
+| ⑦ Category | `09_category_selected.png` | Submission form showing the chosen single category tag |
+| ✨ Product | `10_tts_question_card.png` | Staff Question Card with the read-aloud button (and speaking state) |
+| ✨ Product | `11_scenario_presets.png` | The three menu scenario presets on the Scan screen |
+| ✨ Product | `12_cost_footnote.png` | Result footnote with per-scan USD/KRW and the 1,000-scan monthly estimate |
 
 ---
 
@@ -406,8 +441,8 @@ sentence in the rules.
 |---|---|---|
 | 0:00–0:10 | Phone held over a printed menu board at a table; the app's scan button | "Hi — this is AllergyLens, built for the **AWS Amplify Your Ideas** hackathon." (say the name aloud) |
 | 0:10–0:35 | The problem: a menu wall; 3 seconds before the server arrives; the old habit (guessing) | "If you have a soy or wheat allergy, the menu does not tell you what you need to know…" |
-| 0:35–1:05 | Profile chips → photo → candidates appear with reason chains | "I scan the menu. It doesn't say 'safe' — it shows me the candidates and why." |
-| 1:05–1:35 | Tap a candidate → **Staff Question Card** fills the screen → hold it up to someone | "This is the part I'm proud of: a question card I can just show the server." |
+| 0:35–1:05 | Profile chips → one-tap scenario preset (한정식 → 분식 → 해산물) → candidates with reason chains | "I scan the menu — or tap one of three real Korean menu scenarios. It doesn't say 'safe' — it shows me the candidates and why." |
+| 1:05–1:35 | Tap a candidate → **Staff Question Card** fills the screen → hold it up, tap **read aloud** | "This is the part I'm proud of: a question card I can show — or have my phone read to the server in a noisy restaurant." |
 | 1:35–1:55 | Tap "Not sure" → follow-up question; tap "Does not" → save to journal | "When the answer is 'not sure', it gives me a better question." |
 | 1:55–2:15 | Alternatives; journal screen | "Two safer choices from the same menu, and a record of the places that worked." |
 | 2:15–2:35 | Cut to laptop: `amplify.jsonc`, RLS SQL, server route, Bedrock integration; cost footnote close-up | "Under the hood: Amplify Gen 3 — Better Auth, Postgres with row-level security, the Data API, a Node route and Bedrock's Nova 2 Lite. About two tenths of a cent per scan." |
@@ -420,15 +455,23 @@ the video; description line 1 is `#AWSAmplifyCompetition`; keep the final file u
 
 ## 8. Choosing a category
 
-Five categories, each with one champion ($15,000) and one runner-up ($5,000):
+Five categories, each with one champion ($15,000) and one runner-up ($5,000). Only **one** tag can be submitted, so
+pick the one whose story the app, the article and the video actually tell:
 
-- **Daily life enhancement** — default. The product is a daily-life tool for an individual with an allergy; the
-  articles and screens are all consumer-facing.
-- **Commercial potential** — alternate. Restaurants could offer a "guest mode" of the question card on a tablet at
-  the table (restaurant-funded, diner-facing). Pick this only if the project gallery shows Daily life is crowded
-  close to the deadline — the category tag can still be changed until submission.
+| Category | What the judges look for | Does AllergyLens fit? | When to pick it |
+|---|---|---|---|
+| **Daily life enhancement** (default) | A daily-life tool for an individual that makes an everyday task easier | ✅ Strongest fit — a diner with an allergy at the table, consumer-facing screens, ko/en toggle for visitors | Pick this unless the gallery signals it is heavily crowded |
+| **Social good** | A clear public benefit, access or safety impact for a group beyond the paying user | ✅ Real fit — food-allergy safety for diners who cannot read Korean, free at ₩0 per scan on the free tier, MIT-licensed question card others can reuse | Pick this only if you strengthen the impact section with a real user story, a free-access note, and the community-share angle (the card component is MIT) |
+| **Commercial potential** | A believable business and a market | ⚠ Weaker today — a per-table "guest mode" for restaurants is a future idea, not a shipped feature | Pick this only if Daily life and Social good are crowded close to the deadline |
 
-Check the project gallery in early January, count entries per category, and pick the less crowded of the two.
+How to decide in the last days before submission (the category tag can still be changed until submission):
+
+1. Open the Builder Center project gallery in early January and **count entries per category**.
+2. Compare that count with how well the written material already supports each category. Do not invent a business
+   story at the last minute; choose the category your existing README, article and video defend best.
+3. If Daily life is crowded and the impact story is already written (a named user, free access, reusable open-source
+   card), `Social good` is the least-effort alternative. If neither fits, keep `Daily life enhancement`.
+4. Record the chosen tag in `docs/submission-evidence/09_category_selected.png` once the form is submitted.
 
 ---
 

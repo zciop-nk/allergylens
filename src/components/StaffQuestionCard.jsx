@@ -1,14 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { allergenLabel, t } from '../lib/i18n.js'
+import { buildCardSpeech, createSpeechPlayer } from '../lib/tts.js'
 
 // The Staff Question Card — a full-screen sheet meant to be held up across a
 // table. Three honest states: Contains it / Does not / Not sure. "Not sure" is
 // not an error: it swaps in a second, more concrete question.
+// A one-tap read-aloud button speaks the question through the browser's own
+// Web Speech API (ko-KR / en-US) so staff can hear it in a noisy restaurant.
 export default function StaffQuestionCard({ lang, candidate, alternatives, onClose, onSaveSafe }) {
   const [answer, setAnswer] = useState(null) // 'yes' | 'no' | 'unsure' | null
   const [place, setPlace] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+
+  const playerRef = useRef(null)
+  if (!playerRef.current) playerRef.current = createSpeechPlayer()
+  const player = playerRef.current
+  const [ttsState, setTtsState] = useState(player.state)
+
+  useEffect(() => {
+    const unsubscribe = player.subscribe(setTtsState)
+    setTtsState(player.state)
+    return () => {
+      unsubscribe()
+      player.stop()
+    }
+  }, [player])
+
+  useEffect(() => {
+    // A new answer or language swaps the question — stop reading the old one.
+    player.stop()
+  }, [player, answer, lang])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -22,6 +44,12 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, onClo
   const questionAlt = lang === 'ko' ? candidate.question_en : candidate.question_ko
   const followup = lang === 'ko' ? candidate.followup_ko : candidate.followup_en
   const followupAlt = lang === 'ko' ? candidate.followup_en : candidate.followup_ko
+
+  function handleTts() {
+    const { text, speechLang } = buildCardSpeech({ lang, candidate, answer })
+    if (!text) return
+    player.toggle(text, speechLang)
+  }
 
   async function handleSave() {
     setSaving(true)
@@ -54,6 +82,31 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, onClo
           {question}
           <span className="en">{questionAlt}</span>
         </p>
+
+        <div className="staff-tts">
+          {player.supported ? (
+            <>
+              <button
+                type="button"
+                className={`tts-btn ${ttsState === 'speaking' ? 'speaking' : ''}`}
+                aria-pressed={ttsState === 'speaking'}
+                onClick={handleTts}
+              >
+                <span className="tts-icon" aria-hidden="true">
+                  {ttsState === 'speaking' ? '■' : '🔊'}
+                </span>
+                {ttsState === 'speaking' ? t(lang, 'ttsStop') : t(lang, 'ttsPlay')}
+              </button>
+              <div className="tts-caption" role="status" aria-live="polite">
+                {ttsState === 'speaking' ? t(lang, 'ttsSpeaking') : t(lang, 'ttsHint')}
+              </div>
+            </>
+          ) : (
+            <div className="tts-fallback" role="note">
+              {t(lang, 'ttsUnsupported')}
+            </div>
+          )}
+        </div>
 
         <div className="staff-allergens" aria-label={t(lang, 'cardAllergenLabel')}>
           {(candidate.allergens ?? []).map((a) => (

@@ -233,12 +233,58 @@ input, select { font-family: inherit; }
 .journal-item .what { font-size: 13px; color: var(--ink-2); }
 .journal-item .when { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
+/* ---------- staff card read-aloud (Web Speech API) ---------- */
+.staff-tts { margin-top: 12px; }
+.tts-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 52px; border-radius: 14px;
+  border: 2px solid var(--ink); background: #fff; color: var(--ink);
+  font-size: 16px; font-weight: 800;
+}
+.tts-btn .tts-icon { font-size: 17px; line-height: 1; }
+.tts-btn.speaking { background: var(--ink); color: #fff; border-color: var(--ink); }
+.tts-caption { margin-top: 6px; font-size: 12px; color: var(--ink-3); text-align: center; }
+.tts-fallback {
+  border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px;
+  font-size: 12.5px; color: var(--ink-2); background: #faf6ee;
+}
+
+/* ---------- real menu scenario presets ---------- */
+.preset-section { border-top: 1px dashed var(--line-strong); padding-top: 12px; display: grid; gap: 8px; }
+.preset-head { display: flex; flex-direction: column; gap: 2px; }
+.preset-head strong { font-size: 14px; font-weight: 800; color: var(--ink); }
+.preset-grid { display: grid; gap: 8px; }
+.preset-card {
+  display: grid; gap: 2px; text-align: left; width: 100%;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: #fff; color: var(--ink); padding: 12px 14px; min-height: 52px;
+}
+.preset-card:active { transform: translateY(1px); }
+.preset-card .preset-emoji { font-size: 20px; line-height: 1; }
+.preset-card .preset-name { font-size: 15px; font-weight: 800; }
+.preset-card .preset-desc { font-size: 12.5px; color: var(--ink-2); }
+.preset-card .preset-meta { font-size: 12px; color: var(--red); font-weight: 700; }
+.preset-card .preset-cost { font-size: 11.5px; color: var(--ink-3); }
+
+.scenario-banner {
+  background: var(--blue-soft); border: 1px solid #cdd7e6; color: #253a5c;
+  border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 4px;
+}
+.scenario-banner .scenario-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.75; }
+.scenario-banner .scenario-title { font-size: 16px; font-weight: 800; margin-top: 2px; }
+.scenario-banner .scenario-meta { font-size: 12px; margin-top: 2px; }
+
 /* ---------- cost footnote ---------- */
 .cost-line {
-  margin-top: 18px; display: flex; align-items: center; gap: 8px;
+  margin-top: 18px; display: flex; align-items: flex-start; gap: 8px;
   font-size: 12px; color: var(--ink-3); border-top: 1px dashed var(--line-strong); padding-top: 12px;
 }
+.cost-line .cost-icon { flex: 0 0 auto; line-height: 1.5; }
+.cost-line .cost-body { display: grid; gap: 2px; min-width: 0; }
 .cost-line strong { color: var(--ink-2); font-weight: 700; }
+.cost-line .cost-usd { color: var(--ink-3); font-weight: 600; }
+.cost-line .cost-monthly { color: var(--ink-2); font-weight: 700; }
+.cost-line .cost-note { color: var(--ink-3); }
 
 /* ---------- bottom nav ---------- */
 .bottom-nav {
