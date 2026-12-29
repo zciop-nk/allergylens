@@ -55,7 +55,8 @@ input, select { font-family: inherit; }
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand > div { min-width: 0; }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--ink); color: var(--paper);
@@ -64,7 +65,7 @@ input, select { font-family: inherit; }
 }
 .brand-name { font-weight: 800; letter-spacing: -0.02em; font-size: 17px; }
 .brand-sub { display: block; font-size: 11px; color: var(--ink-3); font-weight: 500; letter-spacing: 0; }
-.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .lang-toggle {
   display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px;
@@ -311,7 +312,7 @@ input, select { font-family: inherit; }
   font-size: 15px; background: #fff; color: var(--ink); min-height: 48px;
 }
 .error-text { color: var(--red); font-size: 13px; font-weight: 600; }
-.link-btn { border: 0; background: none; color: var(--ink); font-weight: 700; text-decoration: underline; padding: 6px; font-size: 14px; }
+.link-btn { border: 0; background: none; color: var(--ink); font-weight: 700; text-decoration: underline; padding: 6px; font-size: 14px; white-space: nowrap; }
 
 /* ---------- AskSauce v3: contradiction badge + ledger chips ---------- */
 .contradiction-badge {
