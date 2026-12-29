@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { allergenLabel, t } from '../lib/i18n.js'
-import { createSpeechPlayer, speechLangFor } from '../lib/tts.js'
+import { speechLangFor } from '../lib/tts.js'
+import { createVoicePlayer, requestPollySpeech, VOICE_SOURCE } from '../lib/voiceClient.js'
 import { DISH_BY_ID, matchDish } from '../lib/ledger.js'
 import { evaluateStaffAnswer, firstQuestion, STAFF_STATE } from '../lib/decision.js'
 import { loadStaffAnswer, saveStaffAnswer } from '../lib/answerStore.js'
+import { buildKitchenAnswerCard } from '../lib/answerCard.js'
+import KitchenAnswerCard from './KitchenAnswerCard.jsx'
 
 // The Staff Question Card (T-2) — a full-screen sheet meant to be held up across
 // a table. It shows the ONE deciding question of the dish's ledger record and
@@ -19,6 +22,11 @@ import { loadStaffAnswer, saveStaffAnswer } from '../lib/answerStore.js'
 // Every answer is logged for THIS dish + THIS session + TODAY only. A previous
 // answer is never auto-applied on a later visit — the card only shows a freshness note.
 // A saved journal entry is "직원 확인 기록" (staff-confirmed), never "safe".
+//
+// Read-aloud: Amazon Polly (Seoyeon, ko-KR) via POST /api/tts → browser Web
+// Speech API → the text question card itself (see voiceClient.js).
+// The result of a staff answer is rendered by KitchenAnswerCard (unconfirmed,
+// never reusable, red + locked on a contradiction).
 export default function StaffQuestionCard({ lang, candidate, alternatives, profileAllergens = [], onClose, onSaveSafe }) {
   const dish = candidate?.ledger_id ? DISH_BY_ID[candidate.ledger_id] : matchDish(candidate?.dish_ko || '')
   const allergens = (profileAllergens.length ? profileAllergens : candidate?.allergens ?? []).filter((a) =>
@@ -52,13 +60,20 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
   })
 
   const playerRef = useRef(null)
-  if (!playerRef.current) playerRef.current = createSpeechPlayer()
+  if (!playerRef.current) {
+    playerRef.current = createVoicePlayer({ fetchSpeech: (payload) => requestPollySpeech(payload) })
+  }
   const player = playerRef.current
   const [ttsState, setTtsState] = useState(player.state)
+  const [ttsSource, setTtsSource] = useState(player.source)
 
   useEffect(() => {
-    const unsubscribe = player.subscribe(setTtsState)
+    const unsubscribe = player.subscribe((next) => {
+      setTtsState(next)
+      setTtsSource(player.source)
+    })
     setTtsState(player.state)
+    setTtsSource(player.source)
     return () => {
       unsubscribe()
       player.stop()
@@ -81,9 +96,10 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
   const question = lang === 'ko' ? currentQ.question_ko : currentQ.question_en
   const questionAlt = lang === 'ko' ? currentQ.question_en : currentQ.question_ko
 
-  function handleTts() {
+  async function handleTts() {
     if (!question.trim()) return
-    player.toggle(question, speechLangFor(lang))
+    await player.toggle(question, speechLangFor(lang), lang)
+    setTtsSource(player.source)
   }
 
   function handleAnswer(next) {
@@ -146,7 +162,21 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
   }
 
   const crossEntries = Object.entries(candidate.cross_contamination_by_allergen || {}).slice(0, 3)
-  const contradictionIngredient = evalResult?.contradictionSources?.[0] || ''
+  const answerCard =
+    answer && evalResult
+      ? buildKitchenAnswerCard({
+          lang,
+          dish: lang === 'ko' ? candidate.dish_ko : candidate.dish_en,
+          dishAlt: lang === 'ko' ? candidate.dish_en : candidate.dish_ko,
+          question,
+          questionAlt,
+          answer,
+          evalResult,
+          place: place.trim(),
+          ledgerId: candidate.ledger_id || '',
+        })
+      : null
+  const ttsActive = ttsState === 'speaking' || ttsState === 'loading'
 
   return (
     <div className="sheet-overlay" role="dialog" aria-modal="true" aria-label={t(lang, 'cardTitle')}>
@@ -176,22 +206,38 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
             <>
               <button
                 type="button"
-                className={`tts-btn ${ttsState === 'speaking' ? 'speaking' : ''}`}
-                aria-pressed={ttsState === 'speaking'}
+                className={`tts-btn ${ttsActive ? 'speaking' : ''}`}
+                aria-pressed={ttsActive}
                 onClick={handleTts}
               >
                 <span className="tts-icon" aria-hidden="true">
-                  {ttsState === 'speaking' ? '■' : '🔊'}
+                  {ttsActive ? '■' : '🔊'}
                 </span>
-                {ttsState === 'speaking' ? t(lang, 'ttsStop') : t(lang, 'ttsPlay')}
+                {ttsActive ? t(lang, 'ttsStop') : t(lang, 'ttsPlay')}
               </button>
-              <div className="tts-caption" role="status" aria-live="polite">
-                {ttsState === 'speaking' ? t(lang, 'ttsSpeaking') : t(lang, 'ttsHint')}
+              <div className="tts-caption" role="status" aria-live="polite" data-tts-source={ttsSource || ''}>
+                {ttsActive
+                  ? ttsSource === VOICE_SOURCE.POLLY
+                    ? t(lang, 'ttsSpeakingPolly')
+                    : t(lang, 'ttsSpeakingWeb')
+                  : ttsState === 'unsupported'
+                    ? t(lang, 'ttsTextCardFallback')
+                    : t(lang, 'ttsHint')}
               </div>
+              {ttsSource === VOICE_SOURCE.POLLY && (
+                <div className="tts-source-tag" data-source="polly">
+                  {t(lang, 'ttsSourcePolly')}
+                </div>
+              )}
+              {ttsSource === VOICE_SOURCE.WEB_SPEECH && (
+                <div className="tts-source-tag" data-source="web-speech">
+                  {t(lang, 'ttsSourceWeb')}
+                </div>
+              )}
             </>
           ) : (
             <div className="tts-fallback" role="note">
-              {t(lang, 'ttsUnsupported')}
+              {t(lang, 'ttsTextCardFallback')}
             </div>
           )}
         </div>
@@ -215,37 +261,24 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
           </div>
         )}
 
-        {answer === 'unsure' && evalResult && (
-          <div className="staff-followup">
-            <div className="label">{t(lang, 'outcomeUnsureTitle')}</div>
-            {evalResult.nextQuestion ? (
-              <div className="q">
-                {lang === 'ko' ? evalResult.nextQuestion.question_ko : evalResult.nextQuestion.question_en}
-                <span className="en">
-                  {lang === 'ko' ? evalResult.nextQuestion.question_en : evalResult.nextQuestion.question_ko}
-                </span>
+        {answer && evalResult && answerCard && (
+          <KitchenAnswerCard lang={lang} card={answerCard}>
+            {answer === 'unsure' && evalResult.nextQuestion && (
+              <div className="kitchen-next">
+                <div className="xsmall">{t(lang, 'outcomeUnsureBody')}</div>
+                <div className="kitchen-next-q">
+                  {lang === 'ko' ? evalResult.nextQuestion.question_ko : evalResult.nextQuestion.question_en}
+                  <span className="en">
+                    {lang === 'ko' ? evalResult.nextQuestion.question_en : evalResult.nextQuestion.question_ko}
+                  </span>
+                </div>
+                <button className="btn btn-primary" onClick={goToNextQuestion}>
+                  {t(lang, 'nextQuestionBtn')}
+                </button>
               </div>
-            ) : (
-              <div className="q">{t(lang, 'stillOpenStop')}</div>
             )}
-            <div className="xsmall" style={{ marginTop: 10 }}>
-              {t(lang, 'outcomeUnsureBody')}
-            </div>
-            {evalResult.nextQuestion && (
-              <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={goToNextQuestion}>
-                {t(lang, 'nextQuestionBtn')}
-              </button>
-            )}
-          </div>
-        )}
 
-        {answer === 'yes' && (
-          <>
-            <div className="staff-outcome yes">
-              <div style={{ fontWeight: 800 }}>{t(lang, 'outcomeYesTitle')}</div>
-              <div style={{ marginTop: 4 }}>{t(lang, 'outcomeYesBody')}</div>
-            </div>
-            {alternatives.length > 0 && (
+            {answer === 'yes' && alternatives.length > 0 && (
               <div className="alternatives" style={{ marginTop: 12 }}>
                 {alternatives.map((a, i) => (
                   <div className="alt" key={i}>
@@ -255,51 +288,25 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
                 ))}
               </div>
             )}
-          </>
-        )}
 
-        {answer === 'no' && evalResult && (
-          <div className="staff-outcome no">
-            <div style={{ fontWeight: 800 }}>{t(lang, 'outcomeNoTitle')}</div>
-            <div style={{ marginTop: 4 }}>{t(lang, 'outcomeNoBody')}</div>
-
-            {evalResult.contradiction && (
-              <div className="contradiction-badge" role="alert">
-                <div style={{ fontWeight: 800 }}>⛔ {t(lang, 'contradictionTitle')}</div>
-                <div style={{ marginTop: 4 }}>{t(lang, 'contradictionBody')(contradictionIngredient)}</div>
-              </div>
-            )}
-
-            {!evalResult.contradiction && (evalResult.remainingAllergens ?? []).length > 0 && (
-              <div className="xsmall" style={{ marginTop: 8 }}>
-                {t(lang, 'containsRemainingNote')(
-                  evalResult.remainingAllergens.map((a) => allergenLabel(a, lang)).join(' · '),
-                )}
-              </div>
-            )}
-            {!evalResult.contradiction && (evalResult.remainingAllergens ?? []).length === 0 && (
-              <div className="xsmall" style={{ marginTop: 8 }}>
-                {t(lang, 'noRemainingPaths')}
-              </div>
-            )}
-            {evalResult.nextQuestion && !evalResult.contradiction && (
+            {answer === 'no' && !evalResult.contradiction && evalResult.nextQuestion && (
               <button className="btn btn-ghost" style={{ marginTop: 10 }} onClick={goToNextQuestion}>
                 {t(lang, 'nextQuestionBtn')}
               </button>
             )}
 
-            {!evalResult.contradiction &&
+            {answer === 'no' &&
+              !evalResult.contradiction &&
               (saved ? (
                 <div style={{ marginTop: 10, fontWeight: 800 }}>{t(lang, 'outcomeSaved')}</div>
               ) : (
-                <>
+                <div className="kitchen-save">
                   <input
                     type="text"
                     value={place}
                     onChange={(e) => setPlace(e.target.value)}
                     placeholder={lang === 'ko' ? '식당 이름 (선택)' : 'Restaurant name (optional)'}
                     style={{
-                      marginTop: 10,
                       width: '100%',
                       border: '1px solid #b9d4c8',
                       borderRadius: 10,
@@ -311,9 +318,9 @@ export default function StaffQuestionCard({ lang, candidate, alternatives, profi
                   <button className="btn btn-safe" style={{ marginTop: 10 }} disabled={saving} onClick={handleSave}>
                     {t(lang, 'outcomeSave')}
                   </button>
-                </>
+                </div>
               ))}
-          </div>
+          </KitchenAnswerCard>
         )}
 
         {crossEntries.length > 0 && (

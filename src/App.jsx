@@ -268,6 +268,7 @@ export default function App() {
                   modelLabel={scanData.modelLabel}
                   krwPerUsd={scanData.krwPerUsd}
                   scenario={activePreset}
+                  guardrail={scanData.guardrail}
                   onAskStaff={setActiveCandidate}
                   onRescan={handleRescan}
                 />

@@ -320,3 +320,60 @@ input, select { font-family: inherit; }
   background: #fdecea; border: 1px solid #f0b4ac; color: #8a1f14;
   font-size: 13px; line-height: 1.45;
 }
+
+/* ---------- AskSauce v3: Kitchen Answer Card (T-2 result) ---------- */
+.kitchen-card {
+  margin-top: 16px; background: var(--card); border: 2px solid var(--line-strong);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.kitchen-card.tone-red { border-color: #d98c83; }
+.kitchen-card.tone-amber { border-color: #e2bd8c; }
+.kitchen-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.kitchen-card-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.kitchen-lock-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800;
+  background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 10px; white-space: nowrap;
+}
+.kitchen-card-dish { font-size: 20px; font-weight: 800; margin-top: 10px; line-height: 1.3; }
+.kitchen-card-dish .en { display: block; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.kitchen-card-rows { margin: 12px 0 0; display: grid; gap: 8px; }
+.kitchen-card-rows .row { display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: baseline; }
+.kitchen-card-rows dt { font-size: 11.5px; font-weight: 800; color: var(--ink-3); letter-spacing: 0.03em; }
+.kitchen-card-rows dd { margin: 0; }
+.kitchen-card-rows .q { font-size: 16px; font-weight: 800; line-height: 1.4; }
+.kitchen-card-rows .a { font-size: 16px; font-weight: 800; color: var(--ink); }
+.kitchen-result {
+  margin-top: 12px; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45;
+  background: var(--amber-soft); color: #6a3d10;
+}
+.kitchen-result.contradiction-badge { margin-top: 12px; background: #fdecea; border: 1px solid #f0b4ac; color: #8a1f14; }
+.kitchen-card.tone-red .kitchen-result:not(.contradiction-badge) { background: var(--red-soft); color: #6d1c16; }
+.kitchen-result .headline { font-weight: 800; font-size: 15px; }
+.kitchen-result .body { margin-top: 4px; font-weight: 600; }
+.kitchen-result .detail { margin-top: 6px; font-size: 12.5px; opacity: 0.9; }
+.kitchen-locks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.kitchen-locks li {
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2); background: #faf6ee;
+  border: 1px dashed var(--line-strong); border-radius: 10px; padding: 7px 10px;
+}
+.kitchen-locks li[data-lock="contradiction_no_record"] { color: #8a1f14; background: #fdecea; border-color: #f0b4ac; border-style: solid; }
+.kitchen-locks li[data-lock="do_not_order"] { color: #8a1f14; }
+.kitchen-share { display: flex; gap: 8px; margin-top: 12px; }
+.kitchen-share-btn {
+  flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: #fff; color: var(--ink); font-size: 13px; font-weight: 800; padding: 8px 10px;
+}
+.kitchen-next { margin-top: 12px; background: var(--amber-soft); border: 1px solid #ecc99f; border-radius: 12px; padding: 12px; }
+.kitchen-next-q { font-size: 19px; font-weight: 800; line-height: 1.35; margin: 6px 0 10px; }
+.kitchen-next-q .en { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); margin-top: 4px; }
+.kitchen-save { margin-top: 10px; }
+.tts-source-tag { margin-top: 4px; text-align: center; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+
+/* ---------- AskSauce v3: Guardrails status chip ---------- */
+.guardrail-chip {
+  margin-top: 8px; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 8px 10px;
+  background: var(--blue-soft); color: #253a5c; border: 1px solid #cdd7e6;
+}
+.guardrail-chip .guardrail-code { display: block; font-weight: 600; opacity: 0.7; font-size: 11px; }
+.guardrail-chip.guardrail-blocked { background: var(--red-soft); border-color: #f0b4ac; color: #8a1f14; }
+.guardrail-chip.guardrail-passed { background: var(--safe-soft); border-color: #bfdccf; color: #164a37; }

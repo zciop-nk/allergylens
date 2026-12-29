@@ -1,0 +1,61 @@
+{
+  "url": "http://127.0.0.1:5173/",
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": [],
+  "steps": [
+    "app loaded",
+    "scan done: candidates=6",
+    "staff card open",
+    "tts clicked: request={\"status\": 200, \"mode\": \"fallback\", \"reason\": \"polly_not_configured\", \"fallback\": \"web-speech\", \"text\": \"이 된장찌개에 고추장이 들어가나요?\", \"voiceId\": \"Seoyeon\", \"engine\": \"standard\"} caption='Amazon Polly(Seoyeon) 한국어 음성으로 읽어요 · 연결이 없으면 브라우저 음성으로 대신 읽어요' source=web-speech",
+    "kitchen card (contradiction): status=CONTRADICTION confirmation=unconfirmed locks=[\"session_only\", \"contradiction_no_record\"]",
+    "clipboard copy: ⛔ [AskSauce] 직원 확인 카드 — 다시 확인해 주세요 — 메뉴와 답이 달라요 | 메뉴: 된장찌개 (Doenjang-jjigae (soybean paste stew)) | 원장: AL60-01 | 물어본 질문: 이 된장찌개에 고추장이 들어가나요? / Does this doenjang-jjigae use gochujang? | 직원 답변: 아니요, 없어요 | 결과: 일반 조리법에는 고추장이(가) 늘 들어갑니다. 직원에게 다시 확인하세요. | 상태: unco",
+    "captured 05-kitchen-answer-card.png (+ element)",
+    "kitchen card (yes): status=CONTAINS locks=[\"session_only\", \"do_not_order\"]",
+    "captured 05-kitchen-answer-card-contains.png"
+  ],
+  "tts_response": {
+    "status": 200,
+    "mode": "fallback",
+    "reason": "polly_not_configured",
+    "fallback": "web-speech",
+    "text": "이 된장찌개에 고추장이 들어가나요?",
+    "voiceId": "Seoyeon",
+    "engine": "standard"
+  },
+  "kitchen_card": {
+    "status": "CONTRADICTION",
+    "confirmation": "unconfirmed",
+    "reusable": "false",
+    "text": "주방 · 손님 확인 카드\n🔒 unconfirmed · 재사용 금지\n된장찌개\nDoenjang-jjigae (soybean paste stew) · 원장 AL60-01\n물어본 질문\n이 된장찌개에 고추장이 들어가나요?\n직원 답변\n아니요, 없어요\n⛔ 다시 확인해 주세요 — 메뉴와 답이 달라요\n일반 조리법에는 고추장이(가) 늘 들어갑니다. 직원에게 다시 확인하세요.\n🔒 오늘 · 이 직원 답변만 — 다음 방문에는 다시 물어보세요\n⛔ 메뉴와 답이 달라요 — 기록·저장·재사용할 수 없어요\n📋 카드 문구 복사",
+    "locks": [
+      "session_only",
+      "contradiction_no_record"
+    ],
+    "has_contradiction_badge": true
+  },
+  "kitchen_card_yes": {
+    "status": "CONTAINS",
+    "confirmation": "unconfirmed",
+    "reusable": "false",
+    "locks": [
+      "session_only",
+      "do_not_order"
+    ],
+    "text": "주방 · 손님 확인 카드\n🔒 unconfirmed · 재사용 금지\n된장찌개\nDoenjang-jjigae (soybean paste stew) · 원장 AL60-01\n물어본 질문\n이 된장찌개에 고추장이 들어가나요?\n직원 답변\n네, 들어가요\n🚫 직원 답변 · 포함 — 이 요리는 주문하지 마세요\n아래 다른 선택을 참고하거나, 다른 메뉴를 다시 찍어 보세요.\n🔒 오늘 · 이 직원 답변만 — 다음 방문에는 다시 물어보세요\n🚫 이 요리는 주문하지 마세요\n복사했어요 ✓"
+  },
+  "clipboard": "⛔ [AskSauce] 직원 확인 카드 — 다시 확인해 주세요 — 메뉴와 답이 달라요\n메뉴: 된장찌개 (Doenjang-jjigae (soybean paste stew))\n원장: AL60-01\n물어본 질문: 이 된장찌개에 고추장이 들어가나요? / Does this doenjang-jjigae use gochujang?\n직원 답변: 아니요, 없어요\n결과: 일반 조리법에는 고추장이(가) 늘 들어갑니다. 직원에게 다시 확인하세요.\n상태: unconfirmed · 재사용 금지",
+  "api_scan": {
+    "status": 200,
+    "mode": "local",
+    "guardrail": {
+      "applied": false,
+      "status": "not_applicable",
+      "allowed": true,
+      "reason": "local_engine_deterministic",
+      "configured": false
+    }
+  },
+  "tts_caption_after_click": "Amazon Polly(Seoyeon) 한국어 음성으로 읽어요 · 연결이 없으면 브라우저 음성으로 대신 읽어요",
+  "tts_caption_source": "web-speech"
+}

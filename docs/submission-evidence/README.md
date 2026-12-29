@@ -20,6 +20,7 @@ other people's data in a screenshot.
 | ⬜ | `10_tts_question_card.png` | Staff Question Card showing the read-aloud button (and its speaking state if possible) | Open a scenario preset → tap a candidate |
 | ⬜ | `11_scenario_presets.png` | The three menu scenario presets on the Scan screen (한정식·된장찌개 / 분식·김밥 / 해산물·칼국수) | Scan tab, before scanning |
 | ⬜ | `12_cost_footnote.png` | Result footnote: per-scan ₩/$ + tokens and the 1,000-scans/month estimate | After a scan or preset result |
+| ⬜ | `13_kitchen_answer_card.png` | Kitchen Answer Card after a 3-button staff answer — red contradiction warning + `unconfirmed · 재사용 금지` locks | Demo scan → candidate → `아니요, 없어요` → capture `.kitchen-card` (local copy: `docs/captures/v3/05-kitchen-answer-card.png`) |
 
 ## Notes for the submission text
 

@@ -2,7 +2,7 @@ import { allergenLabel, t } from '../lib/i18n.js'
 import { formatKrw, formatUsd } from '../lib/cost.js'
 import CostFootnote from './CostFootnote.jsx'
 
-export default function ResultView({ lang, result, usage, costUsd, modelLabel, krwPerUsd, scenario, onAskStaff, onRescan }) {
+export default function ResultView({ lang, result, usage, costUsd, modelLabel, krwPerUsd, scenario, guardrail, onAskStaff, onRescan }) {
   const note = lang === 'ko' ? result.note_ko : result.note_en
   const candidates = result.candidates ?? []
   const alternatives = result.alternatives ?? []
@@ -27,6 +27,22 @@ export default function ResultView({ lang, result, usage, costUsd, modelLabel, k
         <p className="muted small" style={{ marginTop: scenario ? 10 : 0 }}>
           {note}
         </p>
+      )}
+
+      {guardrail && guardrail.applied && (
+        <div
+          className={`guardrail-chip guardrail-${guardrail.status}`}
+          role="note"
+          data-guardrail-status={guardrail.status}
+          data-guardrail-reason={guardrail.reason}
+        >
+          {guardrail.status === 'passed'
+            ? `🛡 ${t(lang, 'guardrailPassed')}`
+            : guardrail.status === 'blocked'
+              ? `⛔ ${t(lang, 'guardrailBlocked')}`
+              : `🛡 ${t(lang, 'guardrailUnconfirmed')}`}
+          <span className="guardrail-code">{guardrail.reason}</span>
+        </div>
       )}
 
       <h2 className="section-title">

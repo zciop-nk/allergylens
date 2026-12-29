@@ -2,6 +2,7 @@
 // @aws-amplifygen3/adapter-nodejs) and local Node server (server/serve.mjs).
 //
 //   POST /api/scan   { imageBase64?, imageMime?, menuText?, lang, profile: { allergens, severity } }
+//   POST /api/tts    { text } | { dishKo?, allergenKo? }   → Amazon Polly Seoyeon (ko-KR) MP3, or a structured fallback
 //   GET  /api/health
 //
 // The browser never talks to the model provider directly. This route holds the
@@ -14,9 +15,17 @@
 //      Korean-kitchen rule base, so the UI and API work fully offline.
 //
 // AI_PROVIDER=auto|bedrock|openai|local overrides the automatic pick.
+//
+// Guardrails (fail-closed): every model-proposed text is screened by
+// server/guardrails.mjs — deterministic wording screen + Amazon Bedrock
+// Guardrails ApplyGuardrail when BEDROCK_GUARDRAIL_ID is configured. Without
+// it the response carries `guardrail: { status: 'unconfirmed', reason }`; a
+// blocked output is never shown and the deterministic ledger result is served.
 import 'dotenv/config'
 import { Hono } from 'hono'
 import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
+import { checkModelOutput, guardrailConfig, screenResult, GUARDRAIL_REASON, GUARDRAIL_STATUS } from './guardrails.mjs'
+import { buildAskSentence, pollyConfig, synthesizeSpeech, MAX_TTS_CHARS } from './voice.mjs'
 import {
   ALLERGENS,
   ALLOWED_MIME,
@@ -61,7 +70,12 @@ function modelLabelFor(provider, env) {
   return 'Local demo engine'
 }
 
-export function createApp({ env = process.env, fetchImpl = (...args) => globalThis.fetch(...args) } = {}) {
+export function createApp({
+  env = process.env,
+  fetchImpl = (...args) => globalThis.fetch(...args),
+  guardrailClient = null,
+  pollyClient = null,
+} = {}) {
   const app = new Hono()
 
   let bedrockClient = null
@@ -76,18 +90,20 @@ export function createApp({ env = process.env, fetchImpl = (...args) => globalTh
   // Small in-memory daily cap so a public URL cannot be farmed for free model
   // calls. (Single instance only; move to Postgres for multi-instance.)
   const hits = new Map()
-  function overCap(ip) {
-    const cap = Number(env.DAILY_SCAN_CAP || 40)
+  function overCap(ip, { store = hits, envKey = 'DAILY_SCAN_CAP', fallback = 40 } = {}) {
+    const cap = Number(env[envKey] ?? fallback)
     if (!Number.isFinite(cap) || cap <= 0) return false
     const day = new Date().toISOString().slice(0, 10)
-    const row = hits.get(ip)
+    const row = store.get(ip)
     if (!row || row.day !== day) {
-      hits.set(ip, { day, count: 1 })
+      store.set(ip, { day, count: 1 })
       return false
     }
     row.count += 1
     return row.count > cap
   }
+
+  const ttsHits = new Map()
 
   async function converseBedrock({ modelId, imageBytes, format, userText, repairText, previousText }) {
     const content = []
@@ -164,13 +180,76 @@ export function createApp({ env = process.env, fetchImpl = (...args) => globalTh
 
   app.get('/api/health', (c) => {
     const provider = resolveProvider(env)
+    const guard = guardrailConfig(env)
+    const polly = pollyConfig(env)
     return c.json({
       ok: true,
       service: 'allergylens',
       mode: provider,
       model: modelLabelFor(provider, env),
       fallbackAvailable: true,
+      guardrails: {
+        configured: guard.configured,
+        version: guard.configured ? guard.guardrailVersion : null,
+        mode: guard.configured ? 'apply-guardrail-output' : 'fail-closed-unconfirmed',
+      },
+      tts: {
+        provider: polly.provider,
+        voiceId: polly.voiceId,
+        engine: polly.engine,
+        languageCode: polly.languageCode,
+        configured: Boolean(pollyClient) || polly.configured,
+        fallback: ['web-speech', 'text-card'],
+      },
     })
+  })
+
+  // ---------------------------------------------------------------- /api/tts
+  // Amazon Polly (Seoyeon, ko-KR) read-aloud of the one Korean question.
+  // Without AWS credentials / on any Polly failure this answers 200 with a
+  // structured fallback (mode: 'fallback') so the browser uses the Web Speech
+  // API, and the question card itself is the final text fallback.
+  app.post('/api/tts', async (c) => {
+    let body
+    try {
+      body = await c.req.json()
+    } catch {
+      return c.json({ error: 'invalid_json' }, 400)
+    }
+    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+
+    const lang = body?.lang === 'en' ? 'en' : 'ko'
+    let text = typeof body?.text === 'string' ? body.text.trim() : ''
+    if (!text) text = buildAskSentence({ dishKo: body?.dishKo, allergenKo: body?.allergenKo })
+    if (!text) return c.json({ error: 'missing_text' }, 400)
+    if (text.length > MAX_TTS_CHARS) return c.json({ error: 'text_too_long', maxChars: MAX_TTS_CHARS }, 400)
+
+    if (overCap(ip, { store: ttsHits, envKey: 'DAILY_TTS_CAP', fallback: 120 })) {
+      return c.json({ error: 'daily_tts_cap_reached', mode: 'fallback', fallback: 'web-speech' }, 429)
+    }
+
+    // Fail-closed: never speak a sentence the product forbids (a "safe" verdict).
+    const violations = screenResult({ note_ko: text, note_en: text })
+    if (violations.length > 0) {
+      return c.json(
+        { error: 'guardrail_blocked', reason: GUARDRAIL_REASON.FORBIDDEN_WORDING, violations: violations.slice(0, 4) },
+        422,
+      )
+    }
+
+    // Polly's Korean voice (Seoyeon) only speaks Korean; English questions use Web Speech (en-US).
+    if (lang !== 'ko') {
+      return c.json({
+        mode: 'fallback',
+        reason: 'voice_ko_only',
+        fallback: 'web-speech',
+        text,
+        voiceId: pollyConfig(env).voiceId,
+      })
+    }
+
+    const out = await synthesizeSpeech({ text, env, client: pollyClient })
+    return c.json(out)
   })
 
   app.post('/api/scan', async (c) => {
@@ -221,6 +300,9 @@ export function createApp({ env = process.env, fetchImpl = (...args) => globalTh
         lang: cleanLang,
         imageOnly: hasImage && !hasText,
       })
+      // No model text here (deterministic ledger engine) — the wording screen
+      // still runs; Bedrock Guardrails itself is not applicable.
+      const violations = screenResult(result)
       return c.json({
         result,
         usage: { inputTokens: 0, outputTokens: 0 },
@@ -228,6 +310,13 @@ export function createApp({ env = process.env, fetchImpl = (...args) => globalTh
         modelLabel: 'Local demo engine',
         krwPerUsd: USD_TO_KRW,
         mode: 'local',
+        guardrail: {
+          applied: false,
+          status: violations.length ? GUARDRAIL_STATUS.BLOCKED : GUARDRAIL_STATUS.NOT_APPLICABLE,
+          allowed: violations.length === 0,
+          reason: violations.length ? GUARDRAIL_REASON.FORBIDDEN_WORDING : GUARDRAIL_REASON.LOCAL_ENGINE,
+          configured: guardrailConfig(env).configured,
+        },
       })
     }
 
@@ -269,13 +358,38 @@ export function createApp({ env = process.env, fetchImpl = (...args) => globalTh
       if (!result) return c.json({ error: 'unreadable_result' }, 502)
 
       const costUsd = estimateCostUsd(modelId, out.inputTokens, out.outputTokens)
+      const usage = { inputTokens: out.inputTokens, outputTokens: out.outputTokens }
+
+      // Guardrails, fail-closed: wording screen + ApplyGuardrail (when configured).
+      const guardrail = await checkModelOutput({ result, env, client: guardrailClient })
+      if (guardrail.status === GUARDRAIL_STATUS.BLOCKED) {
+        // Never show blocked model text. Serve the deterministic ledger engine instead.
+        const fallbackResult = analyzeMenuText({
+          menuText: hasText ? menuText : undefined,
+          allergens,
+          lang: cleanLang,
+          imageOnly: hasImage && !hasText,
+        })
+        return c.json({
+          result: fallbackResult,
+          usage,
+          costUsd,
+          modelLabel: modelLabelFor(provider, env),
+          krwPerUsd: USD_TO_KRW,
+          mode: provider,
+          guardrail,
+          fallback: 'local_engine',
+        })
+      }
+
       return c.json({
         result,
-        usage: { inputTokens: out.inputTokens, outputTokens: out.outputTokens },
+        usage,
         costUsd,
         modelLabel: modelLabelFor(provider, env),
         krwPerUsd: USD_TO_KRW,
         mode: provider,
+        guardrail,
       })
     } catch (err) {
       // Log the provider's own error body — "403 Forbidden" alone tells nothing.
