@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:5173/",
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": [],
+  "steps": [
+    "app loaded (demo session, scan tab)",
+    "captured 00-idle-top.png",
+    "profile expanded: chips=25, groups=3",
+    "scan done: candidates=6",
+    "captured 02-t1-hidden-chain*.png",
+    "staff card open: answer buttons = [\"!\\n네, 들어가요\", \"✓\\n아니요, 없어요\", \"?\\n잘 모르겠어요\"]",
+    "contradiction badge shown: ⛔ 다시 확인해 주세요 — 메뉴와 답이 달라요 | 일반 조리법에는 고추장이(가) 늘 들어갑니다. 직원에게 다시 확인하세요."
+  ],
+  "api_scan": {
+    "status": 200,
+    "url": "http://127.0.0.1:5173/api/scan",
+    "mode": "local"
+  },
+  "profile_chips": 25,
+  "candidate_names": [
+    "된장찌개",
+    "군만두",
+    "해물파전",
+    "간장게장",
+    "비빔밥",
+    "삼계탕"
+  ],
+  "staff_card_first": "직원분께 보여 주세요 — 안전 확인서가 아니라 여쭤볼 질문입니다\n×\n된장찌개\nDoenjang-jjigae (soybean paste stew) · 원장 AL60-01\n\n이 된장찌개에 고추장이 들어가나요?\nDoes this doenjang-jjigae use gochujang?\n\n🔊\n질문 읽어주기\n시끄러운 식당에서 직원이 바로 들을 수 있어요\n대두\n새우\n밀\n알레르겐별 교차오염\n대두 · medium · 공용 양념통·국자·간장·된장 도구\n밀 · medium · 튀김기·부침 철판·면 삶는 물·빵가루\n새우 · low · 해산물 솥·튀김기·집게\n!\n네, 들어가요\n✓\n아니요, 없어요\n?\n잘 모르겠어요\n⚠ AskSauce는 요리의 안전 여부를 판단하지 않습니다. 사진만으로는 안전을 단정하지 않아요 · 레시피는 매장마다 달라요 · 일반 조리법 기준의 참고 지도입니다. 현행 표시 대상 19종 · 2028 추가 4종 전체 수록 (데이터 v2, 2026-12-29) · 원장 v2.0.0",
+  "answer_button_labels": [
+    "!\n네, 들어가요",
+    "✓\n아니요, 없어요",
+    "?\n잘 모르겠어요"
+  ],
+  "contradiction_text": "⛔ 다시 확인해 주세요 — 메뉴와 답이 달라요\n일반 조리법에는 고추장이(가) 늘 들어갑니다. 직원에게 다시 확인하세요."
+}
