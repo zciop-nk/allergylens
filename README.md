@@ -1,12 +1,19 @@
-# AllergyLens — Scan the menu, ask the right question
+# AskSauce — the one question that decides *(repository previously named AllergyLens)*
 
 **AWS Amplify Your Ideas Hackathon 2027** · Category: **Daily life enhancement** (default; `Social good` and `Commercial potential` are the alternates — see [Choosing a category](#choosing-a-category))
 **License:** [MIT](./LICENSE) (OSI-approved — shown at the top of this repository, as the rules require)
 **Live URL:** _to be added after the first `aws amplifygen3 deploy`_ · **Demo video:** _to be added_ · **Article:** [`article-draft-en.md`](./article-draft-en.md)
 
-> **What AllergyLens is not.** It does not decide whether a food is safe. A photo can never prove what is in a
-> restaurant kitchen. AllergyLens narrows the problem to a short list of *risk candidates with reasons*, then hands the
-> guest **the exact question to ask staff** — and two alternatives to order instead. Every screen says so in one line.
+> **What AskSauce is not.** It does not decide whether a food is safe. A photo can never prove what is in a
+> restaurant kitchen. AskSauce shows the **hidden allergen chain** behind a Korean dish name from its open 60-dish
+> ledger (`src/data/asksauce-korean-hidden-allergens-60-v2.json`, data v2, 2026-12-29) and hands the guest **the one
+> question whose answer changes the conclusion** — then records the staff answer for that visit only.
+>
+> **v3 upgrade (this branch).** T-1: the 60-dish ledger v2 is wired into the app (25 allergen codes: current 19 +
+> 2 extra + 4 added for 2028; `shellfish` is now labelled `조개류`, crab is `게`). T-2: the Staff Question Card takes
+> 3 answers (네/아니요/모름) with a deterministic **contradiction badge** and a narrower next question (max 2).
+> All misleading "safe" wording (`Safe places`, `안전한 곳`, `verdict: 'safe'`) is removed → `확인 필요` /
+> `staff-confirmed` / `Checked with staff`.
 
 ---
 
@@ -15,26 +22,40 @@
 A person with a food allergy sits down at a Korean restaurant. The menu is a wall of stews, pastes and fried things,
 and the server is already on the way.
 
-1. **Profile.** Once: pick your allergens (soy, wheat, shrimp, egg, milk, peanut, walnut, shellfish…) and how severe
-   they are. Stored in your account, private to you by row-level security.
-2. **Scan.** Take a photo of the menu board or a dish. AllergyLens returns **risk candidates** — never one "safe/unsafe"
-   verdict — each with the chain that explains *why*: `된장찌개 → doenjang (soy) + gochujang (wheat)`. Three
-   **real Korean menu scenarios** (한정식·된장찌개 / 분식·김밥 / 해산물·칼국수) can be opened with one tap to compare the
-   full result — candidates, reason chains, "Not sure" follow-ups, two alternatives and the expected API cost.
-3. **Ask.** Tap a candidate and the screen becomes a **Staff Question Card**: one large question to hold up to the
-   server ("Does this sauce contain sesame oil or soy sauce?"), the allergens to confirm as chips, and three big
-   buttons the staff can point at — **Contains it / Does not / Not sure**. "Not sure" is a normal answer, not an error:
-   the card answers it with a second, more concrete question. A **one-tap read-aloud button** speaks the question
-   through the browser's built-in Web Speech API (`ko-KR` / `en-US`) so staff can hear it in a noisy restaurant;
-   browsers without speech synthesis get a plain fallback line instead of a dead button.
-4. **Choose.** Two **safer alternatives from the same menu**, with the reason each is safer.
-5. **Remember.** Mark a meal as "ate safely here" → it lands in the **safe-places journal**, so next time you already
-   know where to go.
+1. **Profile.** Once: pick your allergens from **all 25 ledger codes** (current 19 labelling items + 2 extra safety
+   codes + 4 added for 2028-01-01: sesame, perilla, almond, cashew) and how severe they are. Stored in your account,
+   private to you by row-level security.
+2. **Scan.** Take a photo of the menu board or a dish. AskSauce returns **「확인 필요 후보」 (needs confirmation)** —
+   never one "safe/unsafe" verdict — each with the hidden chain from the ledger: `된장찌개 → 고추장 → 밀 + 대두`,
+   `AL60-01` source id, per-allergen cross-contact and the record's **one deciding question**. Three
+   **real Korean menu scenarios** (한정식·된장찌개 / 분식·김밥 / 해산물·칼국수) can be opened with one tap.
+3. **Ask.** Tap a candidate and the screen becomes a **Staff Question Card**: ONE large question to hold up to the
+   server, the allergens to confirm as chips, and three big buttons — **네, 들어가요 / 아니요, 없어요 / 잘 모르겠어요**.
+   `네` → do not order this dish. `아니요` → the asked ingredient is out, but other hidden paths may remain; if a
+   *common* recipe source contains the allergen, a **contradiction badge** blocks the answer ("다시 확인해 주세요").
+   `모름` → a narrower next question (max 2), then stop recommending. A **one-tap read-aloud button** speaks the
+   question through the browser's built-in Web Speech API (`ko-KR` / `en-US`).
+4. **Choose.** **같은 메뉴의 다른 선택** — other options on the same menu, with the reason each path was removed.
+5. **Remember.** `직원 확인 기록하기` logs a **staff-confirmed** check for that visit only (never "safe", never reused
+   on a later visit; answers are scoped to this dish + session + day and expire).
 6. **Cost, honestly.** A footnote shows what this scan cost to run — tokens, USD and KRW — and what the same scan
    would cost **at 1,000 scans a month**. It is the same number the article reports.
 
 Designed mobile-first (390 px), with a Korean / English toggle. Every string exists in both languages because the
 question card has to be readable by the person behind the counter.
+
+### The data behind it — AskSauce ledger v2 (2026-12-29)
+
+- File: `src/data/asksauce-korean-hidden-allergens-60-v2.json` (60 dishes, 25 allergen codes, data version 2.0.0).
+- Every dish has: visible / hidden allergens, hidden source ingredients (`common` | `varies`), **exactly one deciding
+  question** (one `?`, unique, ≤ 40 chars, only chain ingredients), `severity_note` naming **every** allergen in the
+  dish (KO + EN), `cross_contamination_by_allergen` for every allergen (dish-level risk = max), `basis_note_en`,
+  per-dish disclaimer, `review_status: unreviewed`.
+- Coverage: **19/19** current labelling items (mackerel added via a kimchi-stew variant; sulfites via dried fruit /
+  dried persimmon) and **4/4** added for 2028-01-01 (cashew on dakgangjeong).
+- Verify: `python3 scripts/verify_asksauce_v2.py src/data/asksauce-korean-hidden-allergens-60-v2.json` → 0 violations.
+- Honest limit: the ledger is a **common-recipe possibility map**, not a legal label and not a restaurant's recipe;
+  accuracy % is not claimed, recipe citations and human review are still 0 (`review_status: unreviewed`).
 
 ---
 
@@ -68,7 +89,9 @@ aws-allergylens/
 │   │   └── presets.js         ← 3 real Korean menu scenarios with full results and expected cost
 │   └── components/
 │       ├── TopBar.jsx           ├── ProfileCard.jsx      ├── ScanPanel.jsx
-│       ├── ResultView.jsx       ├── StaffQuestionCard.jsx ├── SafeJournal.jsx
+│       ├── ResultView.jsx       ├── StaffQuestionCard.jsx ├── CheckedJournal.jsx
+│       └── …                   └── …                    └── src/data/asksauce-korean-hidden-allergens-60-v2.json (ledger v2)
+│       └── src/lib/ledger.js · src/lib/decision.js · src/lib/answerStore.js (T-1 ledger, M1 decision engine, expiring staff answers)
 │       └── CostFootnote.jsx
 ├── docs/
 │   └── submission-evidence/   ← screenshot slots for the Amplify skill and Ship Gate items

@@ -13,10 +13,10 @@ export default function TopBar({ lang, setLang, onSignOut, runtimeMode = isDemoM
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark" aria-hidden="true">
-          AL
+          AS
         </div>
         <div>
-          <span className="brand-name">AllergyLens</span>
+          <span className="brand-name">{t(lang, 'brand')}</span>
           <span className="brand-sub">{sub}</span>
         </div>
       </div>

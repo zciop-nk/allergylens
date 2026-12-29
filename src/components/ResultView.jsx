@@ -41,21 +41,50 @@ export default function ResultView({ lang, result, usage, costUsd, modelLabel, k
             <div className="dish-name">
               {lang === 'ko' ? c.dish_ko : c.dish_en}
               <span className="en">{lang === 'ko' ? c.dish_en : c.dish_ko}</span>
+              {c.ledger_id && (
+                <span className="xsmall" style={{ display: 'block', marginTop: 2 }}>
+                  {t(lang, 'ledgerBadge')(c.ledger_id)}
+                  {c.variable_by_recipe ? (lang === 'ko' ? ' · 레시피마다 달라요' : ' · varies by recipe') : ''}
+                </span>
+              )}
             </div>
             <span className={`risk-badge risk-${c.risk}`}>{t(lang, 'risk')[c.risk] ?? c.risk}</span>
           </div>
 
+          <div className="xsmall" style={{ margin: '6px 0 2px' }}>
+            {t(lang, 'reasonLabel')}
+          </div>
           <div className="reasons">
             {(c.reasons ?? []).map((r, k) => (
               <div className="reason" key={k}>
                 <span className="ing">{lang === 'ko' ? r.ingredient_ko : r.ingredient_en}</span>
                 <span className="arrow">→</span>
                 <span className="alg">{allergenLabel(r.allergen, lang)}</span>
+                {r.commonness && r.commonness !== 'visible' && (
+                  <span className="xsmall" style={{ marginLeft: 6 }}>
+                    {r.commonness === 'common'
+                      ? lang === 'ko'
+                        ? '흔한 조리법'
+                        : 'common recipe'
+                      : lang === 'ko'
+                        ? '레시피마다 다름'
+                        : 'varies by recipe'}
+                  </span>
+                )}
               </div>
             ))}
           </div>
 
           <div className="evidence">{lang === 'ko' ? c.evidence_ko : c.evidence_en}</div>
+
+          {c.cross_contamination_by_allergen && Object.keys(c.cross_contamination_by_allergen).length > 0 && (
+            <div className="xsmall" style={{ marginTop: 6 }}>
+              {t(lang, 'crossContamTitle')}:{' '}
+              {Object.entries(c.cross_contamination_by_allergen)
+                .map(([code, v]) => `${allergenLabel(code, lang)} ${v.risk}`)
+                .join(' · ')}
+            </div>
+          )}
 
           <div className="candidate-actions">
             <button className="btn btn-primary" onClick={() => onAskStaff(i)}>
@@ -83,6 +112,10 @@ export default function ResultView({ lang, result, usage, costUsd, modelLabel, k
           ))}
         </div>
       )}
+
+      <p className="muted xsmall" style={{ marginTop: 14 }}>
+        {t(lang, 'trustLine')} · {t(lang, 'ledgerCoverage')}
+      </p>
 
       <CostFootnote
         lang={lang}

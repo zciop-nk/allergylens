@@ -20,9 +20,9 @@ export default function AuthScreen({ lang, onAuth, onLang }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">
-            AL
+            AS
           </div>
-          <span className="brand-name">AllergyLens</span>
+          <span className="brand-name">{t(lang, 'brand')}</span>
         </div>
         <div className="lang-toggle">
           <button className={lang === 'ko' ? 'active' : ''} onClick={() => onLang('ko')}>

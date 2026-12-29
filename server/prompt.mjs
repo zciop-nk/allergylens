@@ -1,8 +1,11 @@
 // AllergyLens — prompt, output contract and cost math.
 // Kept import-free so it can be unit-tested in plain Node.
 
+// All 25 code of the AskSauce ledger v2: current 19 labelling items + fish/octopus + 4 added for 2028.
 export const ALLERGENS = [
-  'soy', 'wheat', 'shrimp', 'egg', 'milk', 'peanut', 'walnut', 'shellfish', 'fish', 'sesame',
+  'egg', 'milk', 'buckwheat', 'peanut', 'soy', 'wheat', 'mackerel', 'crab', 'shrimp', 'pork',
+  'peach', 'tomato', 'sulfites', 'walnut', 'chicken', 'beef', 'squid', 'shellfish', 'pine_nut',
+  'fish', 'octopus', 'sesame', 'perilla', 'almond', 'cashew',
 ]
 
 export const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp']

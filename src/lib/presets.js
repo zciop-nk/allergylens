@@ -246,13 +246,13 @@ const RAW_PRESETS = [
         {
           dish_ko: '생선구이',
           dish_en: 'Grilled fish',
-          why_ko: '생선을 구운 요리라 밀·새우·갑각류가 기본에 없어요. 같은 불판의 교차 오염과 간장 양념만 확인하세요.',
+          why_ko: '생선을 구운 요리라 밀·새우·조개류가 기본에 없어요. 같은 불판의 교차 오염과 간장 양념만 확인하세요.',
           why_en: 'Simply grilled fish — no wheat, shrimp or shellfish in the base. Check cross-contact on the grill and any soy marinade.',
         },
         {
           dish_ko: '계란찜',
           dish_en: 'Steamed egg',
-          why_ko: '계란과 육수 중심이라 밀·새우·갑각류가 기본에 없어요. 새우젓·간장이나 해물 육수가 들어가는지 확인하세요.',
+          why_ko: '계란과 육수 중심이라 밀·새우·조개류가 기본에 없어요. 새우젓·간장이나 해물 육수가 들어가는지 확인하세요.',
           why_en: 'Egg and broth — no wheat, shrimp or shellfish in the base. Check for salted shrimp, soy sauce or seafood broth.',
         },
       ],

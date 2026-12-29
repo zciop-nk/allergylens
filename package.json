@@ -1,9 +1,9 @@
 {
   "name": "allergylens",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
-  "description": "AllergyLens — scan a menu, get risk candidates with reasons, a staff question card, and safer alternatives. Built on AWS Amplify Gen 3.",
+  "description": "AskSauce (repository previously named AllergyLens) — scan a Korean menu, see the hidden allergen chain from the 60-dish ledger v2, and get the one question that decides what to ask staff. Built on AWS Amplify Gen 3.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

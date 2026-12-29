@@ -8,7 +8,7 @@ import ProfileCard from './components/ProfileCard.jsx'
 import ScanPanel from './components/ScanPanel.jsx'
 import ResultView from './components/ResultView.jsx'
 import StaffQuestionCard from './components/StaffQuestionCard.jsx'
-import SafeJournal from './components/SafeJournal.jsx'
+import CheckedJournal from './components/CheckedJournal.jsx'
 
 export default function App() {
   const [lang, setLang] = useState('ko')
@@ -156,7 +156,7 @@ export default function App() {
     setActivePreset(null)
   }
 
-  async function handleSaveSafe(entry) {
+  async function handleSaveStaffCheck(entry) {
     const { error } = await api.addJournal(entry)
     if (error) return false
     const j = await api.loadJournal()
@@ -276,7 +276,7 @@ export default function App() {
           </>
         )}
 
-        {tab === 'journal' && <SafeJournal lang={lang} journal={journal} />}
+        {tab === 'journal' && <CheckedJournal lang={lang} journal={journal} />}
       </main>
 
       <nav className="bottom-nav">
@@ -295,8 +295,9 @@ export default function App() {
           lang={lang}
           candidate={candidate}
           alternatives={scanData?.result?.alternatives ?? []}
+          profileAllergens={profile.allergens}
           onClose={() => setActiveCandidate(null)}
-          onSaveSafe={handleSaveSafe}
+          onSaveSafe={handleSaveStaffCheck}
         />
       )}
     </div>
